@@ -24,6 +24,7 @@ Run `python3 .github/basic_checks.py` before pushing.
 
 ## Done
 - See README / blueprint files.
+- 2026-12-06 (Raven): game end rule: when one player runs out of cards, the other plays only until they pass that player's score (`shouldEnd`, `isOut`); hard cap 3x starting cards per player (`turnCap`). Only the short game (6 cards); Game length and Vibrate removed from Settings. Menu titles 2x with thick letters.
 
 ## Next
 - (Raven to fill in)

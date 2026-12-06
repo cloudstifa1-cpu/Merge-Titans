@@ -38,8 +38,30 @@ const path = require('path');
     showMenu(); t('menu title big and fits', titleOk());
     showSettings(); t('settings title big and fits', titleOk());
     showHow(); t('how-to title big and fits', titleOk());
+    // ending: when one player is out, the other plays only until they pass them
+    const P = (sc, n, turns) => ({ name: 'x', score: sc, tiles: Array(n).fill(1), bestTile: 1, turns: turns || 0 });
+    gameLen = 6;
+    let ps = [ { ...P(500, 0), name: 'YOU' }, { ...P(300, 2), name: 'CPU' } ];
+    t('you out, CPU behind: game goes on', !shouldEnd(ps));
+    ps[1].score = 600; t('you out, CPU passes you: game over', shouldEnd(ps));
+    ps = [ { ...P(500, 2), name: 'YOU' }, { ...P(300, 0), name: 'CPU' } ]; t('CPU out and behind: game over (you win)', shouldEnd(ps) && winnerName(ps) === 'YOU');
+    ps = [ { ...P(500, 2), name: 'YOU' }, { ...P(300, 2), name: 'CPU' } ]; t('both have cards: goes on', !shouldEnd(ps));
+    ps = [ { ...P(500, 2, 18), name: 'YOU' }, { ...P(300, 2, 18), name: 'CPU' } ]; t('turn cap ends the game', shouldEnd(ps));
+    // menu: only the short game, no vibration
+    showSettings(); const st = document.getElementById('settings') || document.body;
+    t('no game length or vibrate in settings', !/GAME LENGTH|VIBRATE/.test(document.body.innerText) && S.length === 6 && !S.buzz);
     return out;
   });
+  // a whole Expert game against the computer has to finish
+  const fin = await pg.evaluate(async () => {
+    sleep = () => Promise.resolve(); S.diff = 'expert'; startGame(1);
+    for (let i = 0; i < 4000 && !gameOver; i++) {
+      if (!busy && !isCPU()) { const r = Math.floor(Math.random()*GS), c = Math.floor(Math.random()*GS); handleClick(r, c); }
+      await new Promise(r => setTimeout(r, 5));
+    }
+    return { over: gameOver, turns: players.map(p => p.turns || 0), w: winnerName() };
+  });
+  results.push(['expert game ends (' + JSON.stringify(fin) + ')', fin.over && Math.max(...fin.turns) <= 18]);
   let fail = 0; for (const [n, ok] of results) { console.log((ok ? 'PASS ' : 'FAIL ') + n); if (!ok) fail++; }
   if (errs.length) { console.log('PAGE ERRORS', errs); fail++; }
   console.log(fail ? fail + ' failed' : 'all ' + results.length + ' tests passed');
