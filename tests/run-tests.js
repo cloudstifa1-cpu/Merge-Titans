@@ -50,6 +50,16 @@ const path = require('path');
     // menu: only the short game, no vibration
     showSettings(); const st = document.getElementById('settings') || document.body;
     t('no game length or vibrate in settings', !/GAME LENGTH|VIBRATE/.test(document.body.innerText) && S.length === 6 && !S.buzz);
+    // ±4 cards: none at the start, they appear as the board grows; ±1 gets rarer
+    S.threes = true; S.power = false;
+    const draw = (mx, n) => { const c = {}; for (let i = 0; i < n; i++) { const k = Math.abs(randCard(mx)); c[k] = (c[k] || 0) + 1; } return c; };
+    const early = draw(7, 20000), late = draw(14, 20000);
+    t('no ±4 at the start', !early[4] && Math.max(...Object.keys(early).map(Number)) === 3);
+    t('±4 appears once a 9 is made', !draw(8, 5000)[4] && draw(9, 5000)[4] > 0);
+    t('bigger board: ±4 common, ±1 rarer', late[4] > 2000 && late[1] < early[1] / 2);
+    t('+4 and -4 both come up', (() => { let a = 0, b = 0; for (let i = 0; i < 20000; i++) { const v = randCard(14); if (v === 4) a++; if (v === -4) b++; } return a > 500 && b > 500; })());
+    t('±4 cards change tiles', applyCard([[5]], 0, 0, 4, 9)[0][0] === 9 && applyCard([[3]], 0, 0, -4, 9)[0][0] === 0 && cl(-4) === '-4' && !!MC['+4'] && !!MC['-4']);
+    S.power = true;
     return out;
   });
   // a whole Expert game against the computer has to finish
