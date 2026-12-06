@@ -59,6 +59,11 @@ const path = require('path');
     t('bigger board: ±4 common, ±1 rarer', late[4] > 2000 && late[1] < early[1] / 2);
     t('+4 and -4 both come up', (() => { let a = 0, b = 0; for (let i = 0; i < 20000; i++) { const v = randCard(14); if (v === 4) a++; if (v === -4) b++; } return a > 500 && b > 500; })());
     t('±4 cards change tiles', applyCard([[5]], 0, 0, 4, 9)[0][0] === 9 && applyCard([[3]], 0, 0, -4, 9)[0][0] === 0 && cl(-4) === '-4' && !!MC['+4'] && !!MC['-4']);
+    // cards grow to ±7 but never past 7, the highest starting number
+    const huge = draw(60, 30000);
+    t('cards never go past 7', Math.max(...Object.keys(huge).map(Number)) === 7 && Object.keys(draw(200, 5000)).every(k => +k <= 7));
+    t('±5 at 11, ±6 at 13, ±7 at 15', !draw(10, 5000)[5] && draw(11, 5000)[5] > 0 && !draw(12, 5000)[6] && draw(13, 5000)[6] > 0 && !draw(14, 5000)[7] && draw(15, 5000)[7] > 0);
+    t('every card size has a color', [1,2,3,4,5,6,7].every(k => MC['+' + k] && MC['-' + k]));
     S.power = true;
     return out;
   });

@@ -112,7 +112,7 @@
 <script>
 const GS=5;
 const PAL={0:{bg:"#111122",glow:"transparent",text:"#222244"},1:{bg:"#FF3CAC",glow:"#FF3CAC",text:"#fff"},2:{bg:"#FF6B35",glow:"#FF6B35",text:"#fff"},3:{bg:"#FFD23F",glow:"#FFD23F",text:"#1a1a00"},4:{bg:"#3BFF73",glow:"#3BFF73",text:"#001a00"},5:{bg:"#00D4FF",glow:"#00D4FF",text:"#001a22"},6:{bg:"#784DFF",glow:"#784DFF",text:"#fff"},7:{bg:"#FF4D6D",glow:"#FF4D6D",text:"#fff"},8:{bg:"#FF9500",glow:"#FF9500",text:"#1a0800"},9:{bg:"#00FFD1",glow:"#00FFD1",text:"#001a13"},10:{bg:"#E040FB",glow:"#E040FB",text:"#fff"}};
-const MC={"+1":"#3BFF73","-1":"#FF6B35","+2":"#00D4FF","-2":"#FF3CAC","+3":"#FFD23F","-3":"#FF4D6D","+4":"#7DF9FF","-4":"#FF2E2E","×2":"#E040FB"};
+const MC={"+1":"#3BFF73","-1":"#FF6B35","+2":"#00D4FF","-2":"#FF3CAC","+3":"#FFD23F","-3":"#FF4D6D","+4":"#7DF9FF","-4":"#FF2E2E","+5":"#B6FF3B","-5":"#FF7A00","+6":"#5CA8FF","-6":"#FF1F8F","+7":"#FFFFFF","-7":"#FF0000","×2":"#E040FB"};
 function gp(v){return PAL[Math.min(v,10)]||PAL[10];}
 function cl(t){return t==='x2'?'×2':(t>0?'+'+t:''+t);}
 function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
@@ -126,16 +126,18 @@ if(!ST.v29){ST.expert=ST.hard;ST.hard=[0,0];ST.v29=true;save('mg_stats',ST);}
 
 // Card odds grow with the board (Raven, 2026-12-06). At the start: ±1 45%, ±2 43%, ±3 12%.
 // Every number merged past the starting 7 makes ±1 rarer and ±3 more common; ±4 cards appear
-// once the board reaches 9 and get more common as it climbs. Power cards ≈3% when on.
+// once the board reaches 9, ±5 at 11, ±6 at 13, ±7 at 15, each getting more common as it climbs.
+// Cards never go past START_MAX (7), the highest starting number (Raven, 2026-12-06). Power cards ≈3% when on.
 function cardWeights(mx){
-  const st=Math.max(0,(mx||START_MAX)-START_MAX);
-  return [Math.max(12,45-4*st),43,Math.min(25,12+2*st),st>=2?Math.min(25,6+3*(st-2)):0]; // sizes 1,2,3,4
+  const st=Math.max(0,(mx||START_MAX)-START_MAX),w=[Math.max(12,45-4*st),43,Math.min(25,12+2*st)];
+  for(let k=4;k<=START_MAX;k++){const on=2*(k-3);w.push(st>=on?Math.min(29-4*(k-4),6-(k-4)+3*(st-on)):0);} // sizes 4..7
+  return w;
 }
 function randCard(mx){
   if(S.power&&Math.random()<0.03)return 'x2';  // ×2 power card (bomb removed)
   if(!S.threes){const p=Math.random()*100;if(p<29)return 1;if(p<52)return -1;if(p<79)return 2;return -2;}
   const w=cardWeights(mx===undefined?maxN:mx),tot=w.reduce((a,b)=>a+b,0);
-  let p=Math.random()*tot,size=1;for(let i=0;i<4;i++){if(p<w[i]){size=i+1;break;}p-=w[i];}
+  let p=Math.random()*tot,size=1;for(let i=0;i<w.length;i++){if(p<w[i]){size=i+1;break;}p-=w[i];}
   return Math.random()<0.53?size:-size;  // a few more + than - cards, as before
 }
 
@@ -368,7 +370,7 @@ function showSettings(){
   el.innerHTML=`<h2>SETTINGS</h2>`+
   row("WIN BY",chip('winBy','score','SCORE')+chip('winBy','tile','HIGHEST TILE'))+
   row("COMBO BONUS",chip('combos',true,'ON')+chip('combos',false,'OFF'))+
-  row("±3 AND ±4 CARDS",chip('threes',true,'ON')+chip('threes',false,'OFF'))+
+  row("BIG CARDS (±3 TO ±7)",chip('threes',true,'ON')+chip('threes',false,'OFF'))+
   row("×2 POWER CARDS",chip('power',true,'ON')+chip('power',false,'OFF'))+
   row("SOUND",chip('sound',true,'ON')+chip('sound',false,'OFF'))+
   `<button class="small" onclick="showMenu()">BACK</button>`;
@@ -380,7 +382,7 @@ function showHow(){
   <p><b>1.</b> On your turn, tap any tile. Your next card (the glowing one) gets added to it: ${t(3)} with <b style="color:#00D4FF">+2</b> becomes ${t(5)}</p>
   <p><b>2.</b> Three or more of the same number touching (side-by-side or up-and-down) merge into one tile, one number higher: ${t(4)}${t(4)}${t(4)} → ${t(5)}</p>
   <p><b>3.</b> New tiles drop in from the top. If they make more matches, that's a <b style="color:#E040FB">COMBO</b>. Each step of the chain scores more.</p>
-  <p><b>Cards:</b> they start at +1 to +3 and −1 to −3. As the board's numbers climb, ±1 cards get rarer, ±3 get more common, and ±4 cards start showing up once a 9 is made.</p><p><b>4.</b> Every merge earns you a new card. When one player runs out of cards, the other keeps going only until they pass that player's score; then the game ends. If they run out first, the player who ran out wins. No game runs longer than 3 times its starting cards.</p>
+  <p><b>Cards:</b> they start at +1 to +3 and −1 to −3. As the board's numbers climb, ±1 cards get rarer, ±3 get more common, and bigger cards start showing up: ±4 once a 9 is made, ±5 at 11, ±6 at 13, ±7 at 15. Cards never go past 7, the highest starting number.</p><p><b>4.</b> Every merge earns you a new card. When one player runs out of cards, the other keeps going only until they pass that player's score; then the game ends. If they run out first, the player who ran out wins. No game runs longer than 3 times its starting cards.</p>
   <p><b>5.</b> Bigger groups and higher numbers score more. Most points wins (switch to highest tile in Settings).</p>
   <p><b style="color:#FFD23F">POWER CARDS:</b> <b style="color:#E040FB">×2</b> doubles a tile.</p>
   <p><b style="color:#FFD23F">UNDO:</b> In 1-player games you get one undo per game.</p></div>
