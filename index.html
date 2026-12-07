@@ -118,8 +118,8 @@ function cl(t){return t==='x2'?'×2':(t>0?'+'+t:''+t);}
 function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
 function load(k,d){try{return Object.assign({},d,JSON.parse(localStorage.getItem(k)||'{}'));}catch(e){return Object.assign({},d);}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
-const DEF={winBy:'score',combos:true,length:6,threes:true,power:true,diff:'medium',sound:true,buzz:true};
-let S=load('mg_settings',DEF);S.length=6;S.buzz=false; // only the short game, no vibration (Raven, 2026-12-06)
+const DEF={winBy:'score',combos:true,length:7,threes:true,power:true,diff:'medium',sound:true,buzz:true};
+let S=load('mg_settings',DEF);S.length=7;S.buzz=false; // only the one game: 7 starting cards; no vibration (Raven, 2026-12-06/07)
 let ST=load('mg_stats',{best1p:0,easy:[0,0],medium:[0,0],hard:[0,0],expert:[0,0]});
 // v2.9: old Hard became Expert, so its win/loss record moves there
 if(!ST.v29){ST.expert=ST.hard;ST.hard=[0,0];ST.v29=true;save('mg_stats',ST);}
@@ -218,6 +218,8 @@ function winnerName(ps=players){
 }
 // Turn cap: earned cards can stretch a game to 3x its length, never forever
 function turnCap(){return gameLen*3;}
+// Cards earned: one new card per match made this turn (2 matches = 2 cards), never more than the starting hand (7) in hand
+function earnCards(t,matches,tn){const room=Math.min(gameLen,turnCap()-tn);for(let k=0;k<matches&&t.length<room;k++)t.push(randCard());return t;}
 function isOut(p){return !p.tiles.length||(p.turns||0)>=turnCap();}
 // Game over when both are out, or when one is out and the other has caught up / passed them
 function shouldEnd(ps){const o=ps.map(isOut);if(o[0]&&o[1])return true;if(o[0]||o[1]){const live=o[0]?1:0;return winnerName(ps)===ps[live].name;}return false;}
@@ -290,7 +292,7 @@ async function handleClick(r,c,fromCPU){
   }
   if(pts>0)showPop("+"+pts.toLocaleString());
   maxN=curMax;
-  players=players.map((p,i)=>{if(i!==ci)return p;const t=p.tiles.slice(1);const tn=(p.turns||0)+1,room=Math.min(gameLen,turnCap()-tn);for(let k=0;k<mergeCount&&t.length<room;k++)t.push(randCard());return{...p,score:p.score+pts,tiles:t,bestTile:newBest,turns:tn};});
+  players=players.map((p,i)=>{if(i!==ci)return p;const tn=(p.turns||0)+1,t=earnCards(p.tiles.slice(1),mergeCount,tn);return{...p,score:p.score+pts,tiles:t,bestTile:newBest,turns:tn};});
   const wasOut=isOut(players[ci]);
   if(shouldEnd(players)){gameOver=true;finishGame();}
   else{if(wasOut){const o=players[ci],l=players[1-ci];showPop(o.name==="YOU"?"OUT OF CARDS — "+l.name+" MUST PASS YOU":o.name+" IS OUT — "+l.name+" MUST PASS","callout outmsg");}turn++;if(isOut(players[turn%2]))turn++;}

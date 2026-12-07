@@ -40,16 +40,22 @@ const path = require('path');
     showHow(); t('how-to title big and fits', titleOk());
     // ending: when one player is out, the other plays only until they pass them
     const P = (sc, n, turns) => ({ name: 'x', score: sc, tiles: Array(n).fill(1), bestTile: 1, turns: turns || 0 });
-    gameLen = 6;
+    gameLen = 7;
     let ps = [ { ...P(500, 0), name: 'YOU' }, { ...P(300, 2), name: 'CPU' } ];
     t('you out, CPU behind: game goes on', !shouldEnd(ps));
     ps[1].score = 600; t('you out, CPU passes you: game over', shouldEnd(ps));
     ps = [ { ...P(500, 2), name: 'YOU' }, { ...P(300, 0), name: 'CPU' } ]; t('CPU out and behind: game over (you win)', shouldEnd(ps) && winnerName(ps) === 'YOU');
     ps = [ { ...P(500, 2), name: 'YOU' }, { ...P(300, 2), name: 'CPU' } ]; t('both have cards: goes on', !shouldEnd(ps));
-    ps = [ { ...P(500, 2, 18), name: 'YOU' }, { ...P(300, 2, 18), name: 'CPU' } ]; t('turn cap ends the game', shouldEnd(ps));
+    ps = [ { ...P(500, 2, 21), name: 'YOU' }, { ...P(300, 2, 21), name: 'CPU' } ]; t('turn cap ends the game', shouldEnd(ps));
+    // cards: start with 7; one card back per match, up to 7 in hand
+    t('start with 7 cards', newHand().length === 7);
+    t('1 match gives 1 card', earnCards([1,1,1,1,1], 1, 1).length === 6);
+    t('2 matches give 2 cards', earnCards([1,1,1,1], 2, 1).length === 6);
+    t('no match gives none', earnCards([1,1,1], 0, 1).length === 3);
+    t('matches never push hand past 7', earnCards([1,1,1,1,1,1], 5, 1).length === 7 && earnCards([1], 9, 1).length === 7);
     // menu: only the short game, no vibration
     showSettings(); const st = document.getElementById('settings') || document.body;
-    t('no game length or vibrate in settings', !/GAME LENGTH|VIBRATE/.test(document.body.innerText) && S.length === 6 && !S.buzz);
+    t('no game length or vibrate in settings', !/GAME LENGTH|VIBRATE/.test(document.body.innerText) && S.length === 7 && !S.buzz);
     // ±4 cards: none at the start, they appear as the board grows; ±1 gets rarer
     S.threes = true; S.power = false;
     const draw = (mx, n) => { const c = {}; for (let i = 0; i < n; i++) { const k = Math.abs(randCard(mx)); c[k] = (c[k] || 0) + 1; } return c; };
