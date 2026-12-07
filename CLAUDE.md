@@ -27,6 +27,7 @@ Run `python3 .github/basic_checks.py` before pushing.
 - 2026-12-06 (Raven): game end rule: when one player runs out of cards, the other plays only until they pass that player's score (`shouldEnd`, `isOut`); hard cap 3x starting cards per player (`turnCap`). Only the short game (6 cards); Game length and Vibrate removed from Settings. Menu titles 2x with thick letters.
 - 2026-12-06 (Raven): ±4 cards. Card odds grow with the board (`cardWeights(maxN)`): at the start ±1 45 / ±2 43 / ±3 12; each number past 7 makes ±1 rarer and ±3 commoner; ±4 appear at 9 and grow. Cards grow to ±7 (±5 at 11, ±6 at 13, ±7 at 15) and never past START_MAX 7. Settings switch "BIG CARDS (±3 TO ±7)" (off = only ±1/±2).
 - 2026-12-07 (Raven): cards: start with 7 (`DEF.length`/`S.length`); each match this turn earns one card back (`earnCards`), never more than 7 in hand; turn cap now 21.
+- 2026-12-07 (Raven): turn limit removed. Only ending: a player runs out of cards and is behind = game over; if the leader runs out, the other keeps playing until they pass the leader's score or run out too. Same for vs computer and 2-player.
 
 ## Next
 - (Raven to fill in)

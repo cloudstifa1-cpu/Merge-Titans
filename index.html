@@ -216,11 +216,9 @@ function winnerName(ps=players){
   if(a[k2]!==b[k2])return a[k2]>b[k2]?a.name:b.name;
   return"Tie";
 }
-// Turn cap: earned cards can stretch a game to 3x its length, never forever
-function turnCap(){return gameLen*3;}
 // Cards earned: one new card per match made this turn (2 matches = 2 cards), never more than the starting hand (7) in hand
-function earnCards(t,matches,tn){const room=Math.min(gameLen,turnCap()-tn);for(let k=0;k<matches&&t.length<room;k++)t.push(randCard());return t;}
-function isOut(p){return !p.tiles.length||(p.turns||0)>=turnCap();}
+function earnCards(t,matches,tn){const room=gameLen;for(let k=0;k<matches&&t.length<room;k++)t.push(randCard());return t;}
+function isOut(p){return !p.tiles.length;}
 // Game over when both are out, or when one is out and the other has caught up / passed them
 function shouldEnd(ps){const o=ps.map(isOut);if(o[0]&&o[1])return true;if(o[0]||o[1]){const live=o[0]?1:0;return winnerName(ps)===ps[live].name;}return false;}
 function renderHint(){

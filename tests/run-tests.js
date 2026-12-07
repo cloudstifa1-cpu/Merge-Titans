@@ -46,7 +46,7 @@ const path = require('path');
     ps[1].score = 600; t('you out, CPU passes you: game over', shouldEnd(ps));
     ps = [ { ...P(500, 2), name: 'YOU' }, { ...P(300, 0), name: 'CPU' } ]; t('CPU out and behind: game over (you win)', shouldEnd(ps) && winnerName(ps) === 'YOU');
     ps = [ { ...P(500, 2), name: 'YOU' }, { ...P(300, 2), name: 'CPU' } ]; t('both have cards: goes on', !shouldEnd(ps));
-    ps = [ { ...P(500, 2, 21), name: 'YOU' }, { ...P(300, 2, 21), name: 'CPU' } ]; t('turn cap ends the game', shouldEnd(ps));
+    ps = [ { ...P(500, 2, 21), name: 'YOU' }, { ...P(300, 2, 21), name: 'CPU' } ]; t('no turn limit: many turns, both have cards, game goes on', !shouldEnd(ps));
     // cards: start with 7; one card back per match, up to 7 in hand
     t('start with 7 cards', newHand().length === 7);
     t('1 match gives 1 card', earnCards([1,1,1,1,1], 1, 1).length === 6);
