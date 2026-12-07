@@ -28,6 +28,7 @@ Run `python3 .github/basic_checks.py` before pushing.
 - 2026-12-06 (Raven): ±4 cards. Card odds grow with the board (`cardWeights(maxN)`): at the start ±1 45 / ±2 43 / ±3 12; each number past 7 makes ±1 rarer and ±3 commoner; ±4 appear at 9 and grow. Cards grow to ±7 (±5 at 11, ±6 at 13, ±7 at 15) and never past START_MAX 7. Settings switch "BIG CARDS (±3 TO ±7)" (off = only ±1/±2).
 - 2026-12-07 (Raven): cards: start with 7 (`DEF.length`/`S.length`); each match this turn earns one card back (`earnCards`), never more than 7 in hand; turn cap now 21.
 - 2026-12-07 (Raven): turn limit removed. Only ending: a player runs out of cards and is behind = game over; if the leader runs out, the other keeps playing until they pass the leader's score or run out too. Same for vs computer and 2-player.
+- 2026-12-07 (Raven): menu button outlines 2x thicker (.big 4px, .small 3px, play-again 3px).
 
 ## Next
 - (Raven to fill in)

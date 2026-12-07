@@ -47,6 +47,8 @@ const path = require('path');
     ps = [ { ...P(500, 2), name: 'YOU' }, { ...P(300, 0), name: 'CPU' } ]; t('CPU out and behind: game over (you win)', shouldEnd(ps) && winnerName(ps) === 'YOU');
     ps = [ { ...P(500, 2), name: 'YOU' }, { ...P(300, 2), name: 'CPU' } ]; t('both have cards: goes on', !shouldEnd(ps));
     ps = [ { ...P(500, 2, 21), name: 'YOU' }, { ...P(300, 2, 21), name: 'CPU' } ]; t('no turn limit: many turns, both have cards, game goes on', !shouldEnd(ps));
+    // menu button outlines are thick (2x, Raven 2026-12-07)
+    showMenu(); t('menu button outlines thick', [...document.querySelectorAll('#menu .big')].every(b => parseFloat(getComputedStyle(b).borderTopWidth) >= 4) && [...document.querySelectorAll('#menu .small')].every(b => parseFloat(getComputedStyle(b).borderTopWidth) >= 3));
     // cards: start with 7; one card back per match, up to 7 in hand
     t('start with 7 cards', newHand().length === 7);
     t('1 match gives 1 card', earnCards([1,1,1,1,1], 1, 1).length === 6);
