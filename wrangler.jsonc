@@ -1,7 +1,7 @@
 // Cloudflare: serves the game as a browser-installable app (works on iPhone and Android).
-// Name matches the GitHub repo so "Import a repository" works with the defaults.
+// Name matches the Cloudflare Worker (merge-titans).
 {
-  "name": "merge-number-battle",
+  "name": "merge-titans",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./", "not_found_handling": "single-page-application" }
 }

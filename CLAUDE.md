@@ -18,7 +18,7 @@ Merge Titans: Merge-number battle game for Android (APK). 1 player vs computer, 
 ## How builds work
 Push to `main` → GitHub Actions runs the checks and `tests/run-tests.js`, then builds the APK (test key in `android/testkey/`) and puts it on the **"latest" release**. It's a phone app (APK), not a website. For Google Play, a separate upload key is made at first upload.
 Run `python3 .github/basic_checks.py` before pushing.
-Web version (iPhone + Android, add to home screen): Cloudflare Worker `merge-number-battle` (`wrangler.jsonc`, `.assetsignore` keeps android/tests/keys off the web, `_headers`, offline cache `sw.js`). Imported from this repo, so every push to `main` redeploys it.
+Web version (iPhone + Android, add to home screen): Cloudflare Worker `merge-titans` (merge-titans.cloudstifa1.workers.dev) (`wrangler.jsonc`, `.assetsignore` keeps android/tests/keys off the web, `_headers`, offline cache `sw.js`). Imported from this repo, so every push to `main` redeploys it.
 
 ## More detail
 - `README.md` (features and status)
