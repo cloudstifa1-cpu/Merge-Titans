@@ -49,6 +49,10 @@ const path = require('path');
     ps = [ { ...P(500, 2, 21), name: 'YOU' }, { ...P(300, 2, 21), name: 'CPU' } ]; t('no turn limit: many turns, both have cards, game goes on', !shouldEnd(ps));
     // menu button outlines are thick (2x, Raven 2026-12-07)
     showMenu(); t('menu button outlines thick', [...document.querySelectorAll('#menu .big')].every(b => parseFloat(getComputedStyle(b).borderTopWidth) >= 4) && [...document.querySelectorAll('#menu .small')].every(b => parseFloat(getComputedStyle(b).borderTopWidth) >= 3));
+    // browser install: hidden in the APK (file://), shows on iPhone web, shows button when the browser offers install
+    t('no install button inside the APK', installBtn() === '');
+    t('install button when browser offers it', (() => { const p = location; let ok; try { window.__l = 1; } catch (e) {} instEvt = { prompt() {} }; const real = isWeb; isWeb = () => true; ok = /INSTALL APP/.test(installBtn()); instEvt = null; isIOS = () => true; ok = ok && /Add to Home Screen/.test(installBtn()); isWeb = real; return ok; })());
+    t('iPhone icon and title tags', !!document.querySelector('link[rel=apple-touch-icon]') && !!document.querySelector('meta[name=apple-mobile-web-app-title]'));
     // cards: start with 7; one card back per match, up to 7 in hand
     t('start with 7 cards', newHand().length === 7);
     t('1 match gives 1 card', earnCards([1,1,1,1,1], 1, 1).length === 6);
@@ -85,6 +89,15 @@ const path = require('path');
     return { over: gameOver, turns: players.map(p => p.turns || 0), w: winnerName() };
   });
   results.push(['expert game ends (' + JSON.stringify(fin) + ')', fin.over && Math.max(...fin.turns) <= 18]);
+  // web app files (Cloudflare)
+  { const fs = require('fs'), R = p => path.join(__dirname, '..', p);
+    const m = JSON.parse(fs.readFileSync(R('manifest.json'), 'utf8'));
+    results.push(['manifest: standalone, 512 icon', m.display === 'standalone' && m.icons.some(i => i.sizes === '512x512')]);
+    const sw = fs.readFileSync(R('sw.js'), 'utf8');
+    results.push(['offline cache has page, icon, fonts', ['index.html', 'icon.png', 'manifest.json'].every(f => sw.includes(f)) && fs.readdirSync(R('fonts')).every(f => sw.includes(f))]);
+    const ig = fs.readFileSync(R('.assetsignore'), 'utf8');
+    results.push(['Cloudflare never serves keys, tests, android code', ['android', '.git', 'tests', '*.jks'].every(x => ig.split('\n').includes(x))]);
+    results.push(['Cloudflare name matches repo', /"name": "merge-number-battle"/.test(fs.readFileSync(R('wrangler.jsonc'), 'utf8'))]); }
   let fail = 0; for (const [n, ok] of results) { console.log((ok ? 'PASS ' : 'FAIL ') + n); if (!ok) fail++; }
   if (errs.length) { console.log('PAGE ERRORS', errs); fail++; }
   console.log(fail ? fail + ' failed' : 'all ' + results.length + ' tests passed');

@@ -8,6 +8,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes"/>
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
   <link rel="manifest" href="manifest.json"/>
+  <link rel="apple-touch-icon" href="icon.png"/>
+  <link rel="icon" type="image/png" href="icon.png"/>
+  <meta name="apple-mobile-web-app-title" content="Merge Titans"/>
   <title>Merge Titans</title>
   <style>@font-face{font-family:Orbitron;font-weight:700;src:url(fonts/orbitron-latin-700-normal.woff2) format("woff2");}@font-face{font-family:Orbitron;font-weight:900;src:url(fonts/orbitron-latin-900-normal.woff2) format("woff2");}</style>
   <style>
@@ -71,7 +74,8 @@
     .big{width:260px;padding:16px;border-radius:14px;font-size:15px;font-weight:700;background:#00D4FF22;border:4px solid #00D4FF;box-shadow:0 0 14px #00D4FF66;}
     .big.p2{background:#FF3CAC22;border-color:#FF3CAC;box-shadow:0 0 14px #FF3CAC66;}
     .big .sub{font-size:11px;color:#fff;margin-top:6px;}
-    .small{padding:10px 16px;border-radius:10px;font-size:11px;font-weight:700;background:rgba(255,255,255,.08);border:3px solid rgba(255,255,255,.6);}
+    .inst{display:block;margin:10px auto 0;color:#fff;}
+.small{padding:10px 16px;border-radius:10px;font-size:11px;font-weight:700;background:rgba(255,255,255,.08);border:3px solid rgba(255,255,255,.6);}
     .srow{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
     .slabel{font-size:11px;color:#FFD23F;letter-spacing:.12em;margin-top:6px;}
     .chip{padding:8px 12px;border-radius:9px;font-size:11px;font-weight:700;background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.45);}
@@ -351,6 +355,15 @@ async function cpuMove(){
 }
 
 // Menus
+// Install from the browser (iPhone + Android). Not shown inside the APK or once installed.
+let instEvt=null;
+function isWeb(){return /^https?:$/.test(location.protocol);}
+function isInstalled(){return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;}
+function isIOS(){return /iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);}
+function installBtn(){if(!isWeb()||isInstalled())return"";if(instEvt)return`<button class="small inst" onclick="doInstall()">INSTALL APP</button>`;if(isIOS())return`<div class="sub inst">iPhone: tap Share, then "Add to Home Screen"</div>`;return"";}
+async function doInstall(){if(!instEvt)return;instEvt.prompt();try{await instEvt.userChoice;}catch(e){}instEvt=null;if(!document.getElementById('menu').hidden)showMenu();}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;const m=document.getElementById('menu');if(m&&!m.hidden)showMenu();});
+if(isWeb()&&'serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 function hideAll(){for(const id of["menu","how","settings"])document.getElementById(id).hidden=true;}
 function chip(k,v,label){return`<button class="chip${S[k]===v?" on":""}" data-k="${k}" data-v='${JSON.stringify(v)}'>${label}</button>`;}
 function showMenu(){
@@ -362,6 +375,7 @@ function showMenu(){
   <div class="srow">${chip('diff','easy','EASY')}${chip('diff','medium','MEDIUM')}${chip('diff','hard','HARD')}${chip('diff','expert','EXPERT')}</div>
   <button class="big p2" onclick="startGame(2)">2 PLAYERS<div class="sub">PASS THE PHONE</div></button>
   <div class="srow"><button class="small" onclick="showHow()">HOW TO PLAY</button><button class="small" onclick="showSettings()">SETTINGS</button></div>
+  ${installBtn()}
   <div class="stats">BEST SCORE ${ST.best1p.toLocaleString()}<br/>vs CPU (${d.toUpperCase()}): ${rec[0]} WIN${rec[0]===1?'':'S'} · ${rec[1]} LOSS${rec[1]===1?'':'ES'}</div>`;
 }
 function showSettings(){

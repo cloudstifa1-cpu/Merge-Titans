@@ -1,0 +1,13 @@
+.git
+.github
+android
+tests
+roles
+store/feature-graphic-1024x500.png
+*.md
+*.jks
+wrangler.jsonc
+.assetsignore
+.gitignore
+node_modules
+.wrangler

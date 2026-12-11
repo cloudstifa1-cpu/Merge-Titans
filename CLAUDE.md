@@ -18,6 +18,7 @@ Merge Titans: Merge-number battle game for Android (APK). 1 player vs computer, 
 ## How builds work
 Push to `main` → GitHub Actions runs the checks and `tests/run-tests.js`, then builds the APK (test key in `android/testkey/`) and puts it on the **"latest" release**. It's a phone app (APK), not a website. For Google Play, a separate upload key is made at first upload.
 Run `python3 .github/basic_checks.py` before pushing.
+Web version (iPhone + Android, add to home screen): Cloudflare Worker `merge-number-battle` (`wrangler.jsonc`, `.assetsignore` keeps android/tests/keys off the web, `_headers`, offline cache `sw.js`). Imported from this repo, so every push to `main` redeploys it.
 
 ## More detail
 - `README.md` (features and status)
@@ -29,6 +30,7 @@ Run `python3 .github/basic_checks.py` before pushing.
 - 2026-12-07 (Raven): cards: start with 7 (`DEF.length`/`S.length`); each match this turn earns one card back (`earnCards`), never more than 7 in hand; turn cap now 21.
 - 2026-12-07 (Raven): turn limit removed. Only ending: a player runs out of cards and is behind = game over; if the leader runs out, the other keeps playing until they pass the leader's score or run out too. Same for vs computer and 2-player.
 - 2026-12-07 (Raven): menu button outlines 2x thicker (.big 4px, .small 3px, play-again 3px).
+- 2026-12-10 (Raven): browser-installable version: manifest (512 icon), iPhone tags, offline `sw.js`, INSTALL APP button / iPhone "Add to Home Screen" tip on the menu (web only, not in the APK), Cloudflare config.
 
 ## Next
 - (Raven to fill in)
