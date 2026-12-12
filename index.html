@@ -37,7 +37,7 @@
     @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.55;}}
     .grid-wrap{padding:10px;border-radius:18px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.06);box-shadow:0 20px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.05);position:relative;overflow:hidden;}
     .grid-dots{position:absolute;inset:0;background-image:radial-gradient(circle,rgba(255,255,255,.04) 1px,transparent 1px);background-size:16px 16px;pointer-events:none;}
-    .grid{display:grid;grid-template-columns:repeat(5,64px);gap:6px;position:relative;}
+    .grid{display:block;width:344px;height:344px;position:relative;}
     .cell{width:64px;height:64px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900;letter-spacing:-.02em;cursor:pointer;position:relative;overflow:hidden;}
     .cell .shine{position:absolute;top:0;left:0;right:0;height:45%;background:linear-gradient(180deg,rgba(255,255,255,.18) 0%,transparent 100%);border-radius:12px 12px 0 0;pointer-events:none;}
     .cell:active{transform:scale(.93);}
@@ -120,8 +120,6 @@ const MC={"+1":"#3BFF73","-1":"#FF6B35","+2":"#00D4FF","-2":"#FF3CAC","+3":"#FFD
 function gp(v){return PAL[Math.min(v,10)]||PAL[10];}
 function cl(t){return t==='x2'?'×2':(t>0?'+'+t:''+t);}
 function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
-// waits until every moving tile on the board has finished its animation (cap = safety limit in ms)
-function animDone(cap){const els=[...document.querySelectorAll('#grid .merging,#grid .merge-winner,#grid .falling,#grid .dropping')];if(!els.length)return Promise.resolve();return Promise.race([Promise.all(els.map(e=>new Promise(r=>e.addEventListener('animationend',r,{once:true})))),sleep(cap)]);}
 function load(k,d){try{return Object.assign({},d,JSON.parse(localStorage.getItem(k)||'{}'));}catch(e){return Object.assign({},d);}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
 const DEF={winBy:'score',combos:true,length:7,threes:true,power:true,diff:'medium',sound:true,buzz:true};
@@ -189,33 +187,88 @@ let grid=makeGrid(),maxN=START_MAX,turn=0,busy=false,gameOver=false,mode=2,playe
 function isCPU(){return mode===1&&turn%2===1&&!gameOver;}
 function newHand(){return Array.from({length:gameLen},randCard);}
 
-function buildCell(v,cls,clickable,r,c){
-  const pal=gp(v),div=document.createElement("div");
-  div.className="cell"+(cls?" "+cls:"");
-  // 3D tile lit from the left (calm: no shine layer, soft glow)
-  div.style.cssText=`background:${v===0?"rgba(255,255,255,.03)":`linear-gradient(110deg,rgba(255,255,255,.2) 0%,rgba(255,255,255,.04) 38%,rgba(0,0,0,0) 60%,rgba(0,0,0,.3) 100%),${pal.bg}`};border:${v===0?"1px solid rgba(255,255,255,.05)":"none"};color:${v===0?"transparent":pal.text};box-shadow:${v>0?`0 0 8px ${pal.glow}44,inset 4px 0 6px rgba(255,255,255,.22),inset -4px -3px 6px rgba(0,0,0,.3)`:"none"};font-size:${v>=10?"18px":"22px"};`;
-  if(v>0)div.appendChild(document.createTextNode(v));
-  if(clickable&&v>0)div.addEventListener("click",()=>handleClick(r,c));
-  return div;
+// ---- Board drawn on ONE canvas, the way real games do it: each tile picture is painted once per number,
+// then every frame only moves/scales those pictures. No web-page layout work while tiles animate.
+const CELL=64,GAP=6,STEP=CELL+GAP,BW=GS*CELL+(GS-1)*GAP,PAD=10,TS=CELL+PAD*2;
+const DUR={merging:320,"merge-winner":300,falling:360,dropping:220};
+let bc=null,bx=null,DPR=1,tileImg={},anims=new Map(),looping=false,pressK=-1,markK=-1,doneWaiters=[];
+function rrect(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+// 3D tile lit from the left (calm: soft glow, inner highlight left, shade right/bottom, no shine strip)
+function tileImage(v){
+  if(tileImg[v])return tileImg[v];
+  const cv=document.createElement("canvas");cv.width=cv.height=Math.round(TS*DPR);const g=cv.getContext("2d");g.scale(DPR,DPR);
+  if(!v){rrect(g,PAD+.5,PAD+.5,CELL-1,CELL-1,12);g.fillStyle="rgba(255,255,255,.03)";g.fill();g.strokeStyle="rgba(255,255,255,.05)";g.stroke();return tileImg[v]=cv;}
+  const pal=gp(v);
+  g.save();g.shadowColor=pal.glow+"44";g.shadowBlur=8;rrect(g,PAD,PAD,CELL,CELL,12);g.fillStyle=pal.bg;g.fill();g.restore();
+  g.save();rrect(g,PAD,PAD,CELL,CELL,12);g.clip();
+  let gr=g.createLinearGradient(PAD,PAD+CELL*.32,PAD+CELL,PAD+CELL*.68);
+  gr.addColorStop(0,"rgba(255,255,255,.2)");gr.addColorStop(.38,"rgba(255,255,255,.04)");gr.addColorStop(.6,"rgba(0,0,0,0)");gr.addColorStop(1,"rgba(0,0,0,.3)");
+  g.fillStyle=gr;g.fillRect(PAD,PAD,CELL,CELL);
+  gr=g.createLinearGradient(PAD,0,PAD+9,0);gr.addColorStop(0,"rgba(255,255,255,.22)");gr.addColorStop(1,"rgba(255,255,255,0)");g.fillStyle=gr;g.fillRect(PAD,PAD,9,CELL);
+  gr=g.createLinearGradient(PAD+CELL,0,PAD+CELL-9,0);gr.addColorStop(0,"rgba(0,0,0,.3)");gr.addColorStop(1,"rgba(0,0,0,0)");g.fillStyle=gr;g.fillRect(PAD+CELL-9,PAD,9,CELL);
+  gr=g.createLinearGradient(0,PAD+CELL,0,PAD+CELL-8);gr.addColorStop(0,"rgba(0,0,0,.3)");gr.addColorStop(1,"rgba(0,0,0,0)");g.fillStyle=gr;g.fillRect(PAD,PAD+CELL-8,CELL,8);
+  g.restore();
+  g.fillStyle=pal.text;g.font=`900 ${v>=10?18:22}px Orbitron,'Courier New',monospace`;g.textAlign="center";g.textBaseline="middle";g.fillText(String(v),PAD+CELL/2,PAD+CELL/2+1);
+  return tileImg[v]=cv;
 }
-
-function renderGrid(mergeKeys=null,winKeys=null,fallingKeys=null,dropKeys=null){
-  const el=document.getElementById("grid"),old=el.children,fresh=old.length!==GS*GS;
-  if(fresh)el.innerHTML="";
-  const ok=!busy&&!gameOver&&!isCPU();
+// which tile is under a screen point (-1 = none)
+function boardKey(cx,cy){if(!bc)return -1;const b=bc.getBoundingClientRect(),x=(cx-b.left)*BW/b.width,y=(cy-b.top)*BW/b.height,c=Math.floor(x/STEP),r=Math.floor(y/STEP);if(c<0||r<0||c>=GS||r>=GS||x-c*STEP>CELL||y-r*STEP>CELL)return -1;return r*GS+c;}
+function boardInit(){
+  if(bc)return;
+  DPR=Math.min(2,window.devicePixelRatio||1);
+  bc=document.createElement("canvas");bc.width=bc.height=Math.round(BW*DPR);bc.style.cssText=`width:${BW}px;height:${BW}px;display:block;touch-action:manipulation;cursor:pointer;`;
+  document.getElementById("grid").appendChild(bc);bx=bc.getContext("2d");
+  bc.addEventListener("pointerdown",e=>{pressK=boardKey(e.clientX,e.clientY);drawBoard();});
+  const up=()=>{if(pressK>=0){pressK=-1;drawBoard();}};
+  for(const ev of["pointerup","pointercancel","pointerleave"])bc.addEventListener(ev,up);
+  bc.addEventListener("click",e=>{const k=boardKey(e.clientX,e.clientY);if(k<0)return;const r=Math.floor(k/GS),c=k%GS;if(grid[r][c]>0)handleClick(r,c);});
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{tileImg={};drawBoard();});
+}
+const easeOut=t=>1-(1-t)*(1-t),easeOut3=t=>1-Math.pow(1-t,3);
+function drawBoard(){
+  if(!bx)return;
+  const now=performance.now(),g=bx;g.setTransform(DPR,0,0,DPR,0,0);g.clearRect(0,0,BW,BW);g.globalAlpha=1;
+  const empty=tileImage(0);
+  for(let r=0;r<GS;r++)for(let c=0;c<GS;c++)g.drawImage(empty,c*STEP-PAD,r*STEP-PAD,TS,TS);
   for(let r=0;r<GS;r++)for(let c=0;c<GS;c++){
-    const v=grid[r][c],k=r*GS+c;
+    const k=r*GS+c,v=grid[r][c],a=anims.get(k);if(!v)continue;
+    let sc=1,dy=0,al=1;
+    if(a){
+      if(a.start==null)a.start=now;
+      a.p=Math.min(1,(now-a.start)/a.dur,a.p+.25); // never skips: every animation shows at least 4 frames
+      const p=a.p;
+      if(a.type==="merging"){if(p<.5){const q=p/.5;sc=1+.15*q*q;}else{const q=(p-.5)/.5;sc=1.15*(1-q*q);}al=1-p;}
+      else if(a.type==="merge-winner")sc=p<.45?1+.18*easeOut(p/.45):1.18-.18*easeOut((p-.45)/.55);
+      else if(a.type==="falling"){const e=easeOut3(p);dy=-a.d*STEP*(1-e);al=Math.min(1,p*2);}
+      else if(a.type==="dropping")dy=-a.d*STEP*(1-easeOut(p));
+      if(p>=1){anims.delete(k);if(a.type==="merging")continue;sc=1;dy=0;al=1;}
+    }
+    if(k===pressK)sc*=.93;
+    if(sc<=0.01||al<=0)continue;
+    const x=c*STEP+CELL/2,y=r*STEP+CELL/2+dy,w=TS*sc;
+    g.globalAlpha=al;g.drawImage(tileImage(v),x-w/2,y-w/2,w,w);
+  }
+  g.globalAlpha=1;
+  if(markK>=0){const r=Math.floor(markK/GS),c=markK%GS;rrect(g,c*STEP+1.5,r*STEP+1.5,CELL-3,CELL-3,12);g.lineWidth=3;g.strokeStyle="#fff";g.stroke();g.lineWidth=1;}
+}
+function flushDone(){const w=doneWaiters;doneWaiters=[];w.forEach(f=>f());}
+function frame(){drawBoard();if(anims.size)requestAnimationFrame(frame);else{looping=false;flushDone();}}
+// waits until every moving tile has finished (cap = safety limit in ms so the game can never freeze)
+function animDone(cap){if(!anims.size)return Promise.resolve();return Promise.race([new Promise(r=>doneWaiters.push(r)),sleep(cap)]);}
+function renderGrid(mergeKeys=null,winKeys=null,fallingKeys=null,dropKeys=null){
+  boardInit();anims.clear();markK=-1;
+  for(let k=0;k<GS*GS;k++){
     let cls="";
     if(mergeKeys&&mergeKeys.has(k)&&!(winKeys&&winKeys.has(k)))cls="merging";
     else if(winKeys&&winKeys.has(k))cls="merge-winner";
     else if(fallingKeys&&fallingKeys.has(k))cls="falling";
     else if(dropKeys&&dropKeys.has(k))cls="dropping";
+    if(!cls)continue;
     const d=cls==="falling"?(fallingKeys.get?fallingKeys.get(k):4):cls==="dropping"?(dropKeys.get?dropKeys.get(k):1):0;
-    const sig=String(v);
-    if(!fresh&&!cls&&old[k].dataset.sig===sig)continue; // unchanged tile: keep it
-    const cell=buildCell(v,cls,true,r,c);cell.dataset.sig=cls?"":sig;if(d)cell.style.setProperty("--d",d);
-    if(fresh)el.appendChild(cell);else old[k].replaceWith(cell);
+    anims.set(k,{type:cls,dur:DUR[cls],d,start:null,p:0});
   }
+  if(anims.size){if(!looping){looping=true;requestAnimationFrame(frame);}}
+  else{drawBoard();flushDone();}
 }
 
 
@@ -369,7 +422,7 @@ async function cpuMove(){
   if(gameDiff==='hard'&&opts.length>1&&Math.random()<.25)pick=opts[1+Math.floor(Math.random()*Math.min(2,opts.length-1))]; // hard: a lesser move about 1 in 4
   if(gameDiff==='medium')pick=any(3);
   if(gameDiff==='easy'){const m=opts.filter(o=>o.s>20);pick=m.length&&(players[1].tiles.length<=2||Math.random()<.55)?m[m.length-1-Math.floor(Math.random()*Math.ceil(m.length/2))]:any(opts.length);} // easy: weakest merges, so it keeps earning cards
-  const cell=document.getElementById("grid").children[pick.r*GS+pick.c];if(cell)cell.style.outline="3px solid #fff";
+  markK=pick.r*GS+pick.c;drawBoard(); // show the computer's pick
   await sleep(350);if(my!==gen)return;
   handleClick(pick.r,pick.c,true);
 }

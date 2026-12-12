@@ -42,20 +42,22 @@ const path = require('path');
     { const pre=[[5,0,0,0,0],[3,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,1,1,1,1]]; const dd=dropDist(pre,gravity(pre));
       t('dropDist: each tile falls its real rows', dd.get(4*GS+0)===3 && dd.get(3*GS+0)===3 && dd.size===2); }
     { const fd=fallDist(new Set([0,GS,2*GS,1])); t('fallDist: new tiles fall from above by column count', fd.get(0)===3 && fd.get(2*GS)===3 && fd.get(1)===1); }
-    { hideAll(); mode=2; gameOver=false; busy=false; turn=0; renderGrid(); const before=[...document.getElementById('grid').children];
-      grid[0][0]=grid[0][0]===1?2:1; renderGrid(); const after=[...document.getElementById('grid').children];
-      t('renderGrid keeps unchanged tiles', after.length===25 && after[0]!==before[0] && after.slice(1).every((e,i)=>e===before[i+1])); }
-    { renderGrid(null,null,null,new Map([[7,3]])); const c=document.getElementById('grid').children[7];
-      t('dropping tile gets its distance', c.classList.contains('dropping') && c.style.getPropertyValue('--d')==='3'); renderGrid(); }
+    { hideAll(); mode=2; gameOver=false; busy=false; turn=0; renderGrid(); const kids=[...document.getElementById('grid').children];
+      t('board is one canvas (drawn like a real game)', kids.length===1 && kids[0].tagName==='CANVAS'); }
+    { renderGrid(null,null,null,new Map([[7,3]])); const a=anims.get(7);
+      t('dropping tile gets its real distance', a && a.type==='dropping' && a.d===3); renderGrid(); }
+    { renderGrid(new Set([0]),null); anims.get(0).start=performance.now()-10000; drawBoard();
+      t('merge animation never skipped (at least 4 frames)', anims.get(0) && anims.get(0).p===.25); renderGrid(); }
+    { const b=bc.getBoundingClientRect(); t('tap finds the right tile', boardKey(b.left+2*70+32,b.top+3*70+32)===3*GS+2 && boardKey(b.left+64+3,b.top+10)===-1); }
     { const css=[...document.styleSheets].map(ss=>{try{return [...ss.cssRules].map(r=>r.cssText).join('')}catch(e){return ''}}).join('');
       const kf=css.match(/@keyframes (mergeShrink|mergeWin)[^@]*/g)||[]; t('merge animations use no filters', kf.length===2 && kf.every(k=>!k.includes('filter'))); }
-    { const c=buildCell(5,'',false,0,0); t('3D tiles: lit-from-left gradient, inset shading, no shine layer, no GPU tricks', c.style.background.includes('linear-gradient') && c.style.boxShadow.includes('inset') && !c.querySelector('.shine') && !/will-change|translateZ/.test(document.documentElement.outerHTML)); }
+    { const cv=tileImage(5),g=cv.getContext('2d'),m=cv.width/2,px=x=>{const d=g.getImageData(x,m,1,1).data;return d[0]+d[1]+d[2];};
+      t('3D tiles: lit from the left (left edge brighter than right), no GPU tricks', px(Math.round(cv.width*.2))>px(Math.round(cv.width*.8)) && !/will-change|translateZ/.test(document.documentElement.outerHTML)); }
     { S.sound=true; audioWake(); const on=!!keepAlive; audioSleep(); const off=keepAlive===null; S.sound=false; audioWake(); const mute=keepAlive===null; S.sound=true;
       t('sound kept awake while playing, off when sound is off', on && off && mute); }
     t('code waits for full merge pop (until the animation really ends)', /renderGrid\(null,wKeys\);await settle\(/.test(handleClick.toString()));
     t('merge winner never vanishes (shrinking group skips it)', /wKeys\)mKeys\.delete/.test(handleClick.toString()));
-    { renderGrid(); const b=[...document.getElementById('grid').children]; busy=true; renderGrid(); const a2=[...document.getElementById('grid').children]; busy=false;
-      t('a tap does not rebuild the whole board', a2.every((e,i)=>e===b[i])); }
+    { renderGrid(); const c1=bc; busy=true; renderGrid(); busy=false; t('a tap does not rebuild the board', bc===c1 && document.getElementById('grid').children.length===1); }
     // ending: when one player is out, the other plays only until they pass them
     const P = (sc, n, turns) => ({ name: 'x', score: sc, tiles: Array(n).fill(1), bestTile: 1, turns: turns || 0 });
     gameLen = 7;

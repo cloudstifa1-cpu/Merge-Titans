@@ -43,6 +43,7 @@ Web version (iPhone + Android, add to home screen): Cloudflare Worker `merge-tit
 - 2026-12-12 (Raven): calm 3D tiles back (lit from left, inset shading, soft glow, no shine) on top of the smooth fix. Still no GPU layers / hardware-layer WebView.
 - 2026-12-12 (Raven): merge still jerky: each step now waits for the real `animationend` (`animDone`/`settle`, with a safety cap) instead of guessed timers; taps no longer rebuild all 25 tiles (tile sig is just the number; every tile listens, `handleClick` guards); merge winner stays put while others shrink, then a small pop (no vanish); dead pauses cut to one frame.
 - 2026-12-12 (Raven): stutter only after pausing ~1s before a move → Android audio going to sleep. `audioWake` (on any pointerdown) makes/resumes the AudioContext and runs an inaudible 30 Hz keep-alive (`keepAlive`); `audioSleep` when sound is off or app hidden; `tone` resumes a suspended context. If it still happens, ask Raven to test with Sound off to confirm.
+- 2026-12-12 (Raven): merges still delayed / sometimes not seen → board rebuilt as ONE canvas (`bc`, `drawBoard`, `tileImage` cache per number, `anims`, rAF loop only while moving, `boardKey` tap hit-test, `markK` CPU pick). Each animation shows at least 4 frames (`p` capped +.25/frame). Same look (calm 3D), same timings. DOM tiles/`buildCell` gone. Standard 2D canvas, no GPU flags.
 
 ## Next
 - (Raven to fill in)
