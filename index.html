@@ -124,7 +124,7 @@ const PAL={0:{bg:"#111122",glow:"transparent",text:"#222244"},1:{bg:"#FF3CAC",gl
 const MC={"+1":"#3BFF73","-1":"#FFA05C","+2":"#00D4FF","-2":"#FF7AD1","+3":"#FFD23F","-3":"#FF7A93","+4":"#7DF9FF","-4":"#FF6B6B","+5":"#B6FF3B","-5":"#FFB04D","+6":"#5CA8FF","-6":"#FF66BA","+7":"#FFFFFF","-7":"#FF6E6E","×2":"#E040FB"};
 function gp(v){return PAL[Math.min(v,10)]||PAL[10];}
 // Hand: next 2 cards in a glowing box, then an arrow pointing back at them and how many cards are left
-function handHTML(p,a){if(!p.tiles.length)return"";const cards=p.tiles.slice(0,2).map((t,ti)=>{const l=cl(t),mc=MC[l]||"#fff",nx=ti===0&&a;return`<div class="htile${nx?" next":""}" style="background:${mc}${nx?"33":"1a"};border:2px solid ${mc};color:${mc};text-shadow:0 0 6px ${mc};box-shadow:0 0 ${nx?10:5}px ${mc}${nx?"aa":"66"};">${l}</div>`;}).join("");return`<div class="hbox${a?" on":""}">${cards}</div><span class="harrow">◀</span><span class="hcount">${p.tiles.length}</span>`;}
+function handHTML(p,a){if(!p.tiles.length)return"";const cards=p.tiles.slice(0,2).map((t,ti)=>{const l=cl(t),mc=MC[l]||"#fff",nx=ti===0&&a;return`<div class="htile${nx?" next":""}" style="background:${mc};border:none;color:#0a0a14;font-weight:900;box-shadow:0 0 ${nx?10:4}px ${mc}${nx?"aa":"55"},inset 3px 0 4px rgba(255,255,255,.3);">${l}</div>`;}).join("");return`<div class="hbox${a?" on":""}">${cards}</div><span class="harrow">◀</span><span class="hcount">${p.tiles.length}</span>`;}
 function cl(t){return t==='x2'?'×2':(t>0?'+'+t:''+t);}
 function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
 function load(k,d){try{return Object.assign({},d,JSON.parse(localStorage.getItem(k)||'{}'));}catch(e){return Object.assign({},d);}}

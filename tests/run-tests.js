@@ -56,6 +56,7 @@ const path = require('path');
     // hand: 2 cards in a box, arrow, cards-left number (no box around those); neon tiles, 9 lighter than 5
     (() => { const d = document.createElement('div'); d.innerHTML = handHTML({ tiles: [1, -2, 3, -1, 2] }, true); document.body.appendChild(d);
       t('hand shows only 2 cards, in a box', d.querySelectorAll('.hbox .htile').length === 2);
+      t('hand cards are solid bright with dark numbers', [...d.querySelectorAll('.hbox .htile')].every(c => !/rgba|33;|1a;/.test(c.getAttribute('style').split(';')[0]) && /color:#0a0a14/.test(c.getAttribute('style'))));
       t('arrow and cards-left number outside the box', d.querySelector('.harrow') && d.querySelector('.hcount').textContent === '5' && !d.querySelector('.hbox .hcount') && !d.querySelector('.hbox .harrow'));
       const lum = h => { const n = parseInt(h.slice(1), 16); return 0.2126 * (n >> 16) + 0.7152 * (n >> 8 & 255) + 0.0722 * (n & 255); };
       t('negative cards are bright', ['-1', '-2', '-3', '-4', '-5', '-6', '-7'].every(k => lum(MC[k]) > 120));
