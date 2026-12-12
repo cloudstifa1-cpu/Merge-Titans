@@ -253,7 +253,14 @@ function showPop(txt,cls){const el=document.createElement("div");el.className=cl
 
 // Sound + vibration
 let AC=null;
-function tone(f,d,type,vol,delay){if(!S.sound)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const t=AC.currentTime+(delay||0),o=AC.createOscillator(),g=AC.createGain();o.type=type||"sine";o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(vol||.12,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.02);}catch(e){}}
+function tone(f,d,type,vol,delay){if(!S.sound)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();const t=AC.currentTime+(delay||0),o=AC.createOscillator(),g=AC.createGain();o.type=type||"sine";o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(vol||.12,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.02);}catch(e){}}
+// Keep sound awake: Android puts the audio system to sleep after a moment of silence, and waking it on the
+// next tap makes the merge stutter. A tiny inaudible hum (30 Hz, almost zero volume) keeps it awake while the game is open.
+let keepAlive=null;
+function audioWake(){if(!S.sound){audioSleep();return;}try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();if(!keepAlive){const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=30;g.gain.value=.0005;o.connect(g);g.connect(AC.destination);o.start();keepAlive=o;}}catch(e){}}
+function audioSleep(){try{if(keepAlive){keepAlive.stop();keepAlive=null;}}catch(e){keepAlive=null;}}
+addEventListener("pointerdown",audioWake,{capture:true,passive:true});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)audioSleep();});
 function buzz(ms){if(!S.buzz)return;try{if(window.Android&&Android.vibrate)Android.vibrate(ms);else if(navigator.vibrate)navigator.vibrate(ms);}catch(e){}}
 const sfx={
   tap(){tone(520,.07,"square",.05);buzz(10);},

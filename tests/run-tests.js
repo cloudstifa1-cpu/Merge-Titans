@@ -50,6 +50,8 @@ const path = require('path');
     { const css=[...document.styleSheets].map(ss=>{try{return [...ss.cssRules].map(r=>r.cssText).join('')}catch(e){return ''}}).join('');
       const kf=css.match(/@keyframes (mergeShrink|mergeWin)[^@]*/g)||[]; t('merge animations use no filters', kf.length===2 && kf.every(k=>!k.includes('filter'))); }
     { const c=buildCell(5,'',false,0,0); t('3D tiles: lit-from-left gradient, inset shading, no shine layer, no GPU tricks', c.style.background.includes('linear-gradient') && c.style.boxShadow.includes('inset') && !c.querySelector('.shine') && !/will-change|translateZ/.test(document.documentElement.outerHTML)); }
+    { S.sound=true; audioWake(); const on=!!keepAlive; audioSleep(); const off=keepAlive===null; S.sound=false; audioWake(); const mute=keepAlive===null; S.sound=true;
+      t('sound kept awake while playing, off when sound is off', on && off && mute); }
     t('code waits for full merge pop (until the animation really ends)', /renderGrid\(null,wKeys\);await settle\(/.test(handleClick.toString()));
     t('merge winner never vanishes (shrinking group skips it)', /wKeys\)mKeys\.delete/.test(handleClick.toString()));
     { renderGrid(); const b=[...document.getElementById('grid').children]; busy=true; renderGrid(); const a2=[...document.getElementById('grid').children]; busy=false;
