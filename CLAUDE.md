@@ -39,7 +39,8 @@ Web version (iPhone + Android, add to home screen): Cloudflare Worker `merge-tit
 - 2026-12-12 (Raven): GPU: `hardwareAccelerated` + WebView `LAYER_TYPE_HARDWARE`; tiles on own GPU layer (`will-change`, `translateZ`); `renderGrid` reuses unchanged tiles (`data-sig`, `renderN`), only changed/animated tiles are rebuilt.
 - 2026-12-12 (Raven): ALL of today's look/speed changes undone (neon, 3D, 2-card hand, GPU) — crashed and slow on Raven's phone. Game is back to the 2026-12-10 version (commit dfdaee7) except the 9 tile stays light (#B3FFF0). Don't redo 3D/neon/GPU tricks.
 
-- 2026-12-12 (Raven): jerky fix, safe parts only (no GPU/3D/neon): merge pop waits its full .4s (410ms); no brightness filters in merge animations; tiles drop/fall their real distance (`dropDist`, `fallDist`, CSS `--d`); `renderGrid` keeps unchanged tiles (`data-sig`), rebuilds only changed/animated ones. 6 tests. Not pushed yet: session had no GitHub push access.
+- 2026-12-12 (Raven): jerky fix, safe parts only (no GPU/3D/neon): merge pop waits its full .4s (410ms); no brightness filters in merge animations; tiles drop/fall their real distance (`dropDist`, `fallDist`, CSS `--d`); `renderGrid` keeps unchanged tiles (`data-sig`), rebuilds only changed/animated ones. 6 tests.
+- 2026-12-12 (Raven): calm 3D tiles back (lit from left, inset shading, soft glow, no shine) on top of the smooth fix. Still no GPU layers / hardware-layer WebView.
 
 ## Next
 - (Raven to fill in)
