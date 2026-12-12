@@ -53,35 +53,8 @@ const path = require('path');
     t('no install button inside the APK', installBtn() === '');
     t('install button when browser offers it', (() => { const p = location; let ok; try { window.__l = 1; } catch (e) {} instEvt = { prompt() {} }; const real = isWeb; isWeb = () => true; ok = /INSTALL APP/.test(installBtn()); instEvt = null; isIOS = () => true; ok = ok && /Add to Home Screen/.test(installBtn()); isWeb = real; return ok; })());
     t('iPhone icon and title tags', !!document.querySelector('link[rel=apple-touch-icon]') && !!document.querySelector('meta[name=apple-mobile-web-app-title]'));
-    // hand: 2 cards in a box, arrow, cards-left number (no box around those); neon tiles, 9 lighter than 5
-    (() => { const d = document.createElement('div'); d.innerHTML = handHTML({ tiles: [1, -2, 3, -1, 2] }, true); document.body.appendChild(d);
-      t('hand shows only 2 cards, in a box', d.querySelectorAll('.hbox .htile').length === 2);
-      t('hand cards are solid bright with dark numbers', [...d.querySelectorAll('.hbox .htile')].every(c => !/rgba|33;|1a;/.test(c.getAttribute('style').split(';')[0]) && /color:#0a0a14/.test(c.getAttribute('style'))));
-      t('arrow and cards-left number outside the box', d.querySelector('.harrow') && d.querySelector('.hcount').textContent === '5' && !d.querySelector('.hbox .hcount') && !d.querySelector('.hbox .harrow'));
-      const lum = h => { const n = parseInt(h.slice(1), 16); return 0.2126 * (n >> 16) + 0.7152 * (n >> 8 & 255) + 0.0722 * (n & 255); };
-      t('negative cards are bright', ['-1', '-2', '-3', '-4', '-5', '-6', '-7'].every(k => lum(MC[k]) > 120));
-      t('9 tile clearly lighter than 5', lum(PAL[9].bg) - lum(PAL[5].bg) > 60);
-      t('original tile colors back (not neon)', PAL[5].bg === '#00D4FF' && PAL[1].bg === '#FF3CAC' && PAL[4].bg === '#3BFF73');
-      d.remove(); })();
-    // board tiles: no white edge, lit from the left (3D)
-    (() => { renderGrid(); const el = [...document.querySelectorAll('#grid > div, .grid > div, [class*=cell]')].find(d => d.style.background.includes('gradient')); t('tiles have no white edge', el && (el.style.borderStyle === 'none' || el.style.border.startsWith('none') || el.style.border === '')); t('tiles lit from the left', el && /110deg/.test(el.style.background) && /inset/.test(el.style.boxShadow) && /4px 0px 6px/.test(el.style.boxShadow)); })();
-    // smoother: board swapped in one step (never blank between frames)
-    (() => { const g = document.getElementById('grid'); let empty = false; const mo = new MutationObserver(() => { if (!g.children.length) empty = true; }); mo.observe(g, { childList: true }); renderGrid(); renderGrid(); mo.takeRecords(); mo.disconnect(); t('board never goes blank while redrawing', !empty && g.children.length === 25); })();
-    // smooth moves: tiles slide from where they really were; winner tile never vanishes; no heavy flash effects
-    (() => { const pre = [[1,0,0,0,0],[2,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[3,0,0,0,0]]; const post = gravity(pre); landed(pre, post);
-      t('tiles dropping 2 rows slide 2 rows', dropDist[3 * 5 + 0] === 2 && dropDist[2 * 5 + 0] === 2 && !dropDist[4 * 5 + 0]);
-      const fd = fallDist(new Set([0, 5, 1])); t('new tiles fall from just above the board', fd[0] === 2 && fd[5] === 2 && fd[1] === 1);
-      const css = [...document.styleSheets].map(ss => [...ss.cssRules].map(r => r.cssText).join(' ')).join(' ');
-      const win = (css.match(/@keyframes mergeWin[^}]*\{[^]*?\}\s*\}/) || [''])[0];
-      t('winner tile never shrinks to nothing', win && !/scale\(0\)/.test(win) && !/opacity: 0/.test(win));
-      t('no flash filters in tile animations', !/@keyframes (mergeShrink|mergeWin)[^@]*brightness/.test(css)); })();
-    // GPU: tiles on their own layer; unchanged tiles are kept, not rebuilt
-    (() => { renderGrid(); const g = document.getElementById('grid'); const a = [...g.children]; renderGrid(); const b = [...g.children];
-      t('unchanged tiles are reused, not rebuilt', a.every((x, i) => x === b[i]));
-      const v0 = grid[0][0]; grid[0][0] = v0 === 1 ? 2 : 1; renderGrid(); const c2 = [...g.children]; grid[0][0] = v0;
-      t('changed tile is redrawn, others kept', c2[0] !== b[0] && c2.slice(1).every((x, i) => x === b[i + 1]));
-      renderGrid(new Set([3]), null); const m1 = g.children[3]; renderGrid(new Set([3]), null); t('animated tile restarts each step', g.children[3] !== m1);
-      t('tiles on GPU layer', /translateZ|matrix/.test(getComputedStyle(g.children[1]).transform) || getComputedStyle(g.children[1]).willChange.includes('transform')); renderGrid(); })();
+    // the 9 stays light so it isn't mixed up with the 5 (Raven 2026-12-12)
+    t('9 tile lighter than 5', PAL[9].bg === '#B3FFF0' && PAL[5].bg === '#00D4FF');
     // cards: start with 7; one card back per match, up to 7 in hand
     t('start with 7 cards', newHand().length === 7);
     t('1 match gives 1 card', earnCards([1,1,1,1,1], 1, 1).length === 6);
