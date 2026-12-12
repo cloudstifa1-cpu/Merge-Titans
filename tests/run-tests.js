@@ -75,6 +75,13 @@ const path = require('path');
       const win = (css.match(/@keyframes mergeWin[^}]*\{[^]*?\}\s*\}/) || [''])[0];
       t('winner tile never shrinks to nothing', win && !/scale\(0\)/.test(win) && !/opacity: 0/.test(win));
       t('no flash filters in tile animations', !/@keyframes (mergeShrink|mergeWin)[^@]*brightness/.test(css)); })();
+    // GPU: tiles on their own layer; unchanged tiles are kept, not rebuilt
+    (() => { renderGrid(); const g = document.getElementById('grid'); const a = [...g.children]; renderGrid(); const b = [...g.children];
+      t('unchanged tiles are reused, not rebuilt', a.every((x, i) => x === b[i]));
+      const v0 = grid[0][0]; grid[0][0] = v0 === 1 ? 2 : 1; renderGrid(); const c2 = [...g.children]; grid[0][0] = v0;
+      t('changed tile is redrawn, others kept', c2[0] !== b[0] && c2.slice(1).every((x, i) => x === b[i + 1]));
+      renderGrid(new Set([3]), null); const m1 = g.children[3]; renderGrid(new Set([3]), null); t('animated tile restarts each step', g.children[3] !== m1);
+      t('tiles on GPU layer', /translateZ|matrix/.test(getComputedStyle(g.children[1]).transform) || getComputedStyle(g.children[1]).willChange.includes('transform')); renderGrid(); })();
     // cards: start with 7; one card back per match, up to 7 in hand
     t('start with 7 cards', newHand().length === 7);
     t('1 match gives 1 card', earnCards([1,1,1,1,1], 1, 1).length === 6);

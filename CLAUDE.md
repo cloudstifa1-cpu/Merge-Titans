@@ -36,6 +36,7 @@ Web version (iPhone + Android, add to home screen): Cloudflare Worker `merge-tit
 - 2026-12-12 (Raven): neon removed (hurt Raven's eyes): original tile colors back, 9 stays light (#B3FFF0), 3D kept but lighter. Smoother: board drawn off-screen and swapped in one step (`replaceChildren`), fewer shadows per tile, `contain` on cells, opacity pulse instead of filter.
 - 2026-12-12 (Raven): still too bright + glitchy on tap: dimmer 3D (no shine layer, softer glow); merge winner no longer shrinks to nothing (small pop); no brightness filters in animations; tiles drop/fall their real distance (`dropDist`, `fallDist`, CSS `--d`).
 - 2026-12-12 (Raven): hand cards solid bright color with dark numbers (no dark purple tint).
+- 2026-12-12 (Raven): GPU: `hardwareAccelerated` + WebView `LAYER_TYPE_HARDWARE`; tiles on own GPU layer (`will-change`, `translateZ`); `renderGrid` reuses unchanged tiles (`data-sig`, `renderN`), only changed/animated tiles are rebuilt.
 
 ## Next
 - (Raven to fill in)

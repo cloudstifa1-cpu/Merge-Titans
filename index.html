@@ -43,7 +43,7 @@
     .grid-wrap{padding:10px;border-radius:18px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.06);box-shadow:0 20px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.05);position:relative;overflow:hidden;}
     .grid-dots{position:absolute;inset:0;background-image:radial-gradient(circle,rgba(255,255,255,.04) 1px,transparent 1px);background-size:16px 16px;pointer-events:none;}
     .grid{display:grid;grid-template-columns:repeat(5,64px);gap:6px;position:relative;}
-    .cell{width:64px;height:64px;border-radius:12px;contain:layout;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900;letter-spacing:-.02em;cursor:pointer;position:relative;overflow:hidden;}
+    .cell{width:64px;height:64px;border-radius:12px;contain:layout;will-change:transform,opacity;transform:translateZ(0);backface-visibility:hidden;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900;letter-spacing:-.02em;cursor:pointer;position:relative;overflow:hidden;}
     .cell .shine{position:absolute;top:0;left:0;right:0;height:45%;background:linear-gradient(180deg,rgba(255,255,255,.18) 0%,transparent 100%);border-radius:12px 12px 0 0;pointer-events:none;}
     .cell:active{transform:scale(.93);}
 
@@ -203,7 +203,7 @@ function buildCell(v,cls,clickable,r,c){
 }
 
 function renderGrid(mergeKeys=null,winKeys=null,fallingKeys=null,dropKeys=null){
-  const el=document.getElementById("grid"),frag=document.createDocumentFragment();
+  const el=document.getElementById("grid"),frag=document.createDocumentFragment(),old=[...el.children],reuse=old.length===GS*GS;renderN++;
   const ok=!busy&&!gameOver&&!isCPU();
   for(let r=0;r<GS;r++)for(let c=0;c<GS;c++){
     const v=grid[r][c],k=r*GS+c;
@@ -212,10 +212,13 @@ function renderGrid(mergeKeys=null,winKeys=null,fallingKeys=null,dropKeys=null){
     else if(winKeys&&winKeys.has(k))cls="merge-winner";
     else if(fallingKeys&&fallingKeys.has(k))cls="falling";
     else if(dropKeys&&dropKeys.has(k))cls="dropping";
-    frag.appendChild(buildCell(v,cls,ok,r,c));
+    const sig=v+"|"+ok+(cls?"|"+cls+"|"+renderN+"|"+(dropDist[k]||0):"");
+    if(reuse&&old[k].dataset.sig===sig)frag.appendChild(old[k]);
+    else{const d=buildCell(v,cls,ok,r,c);d.dataset.sig=sig;frag.appendChild(d);}
   }
   el.replaceChildren(frag);
 }
+let renderN=0;
 
 
 function renderPlayers(){
