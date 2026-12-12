@@ -75,6 +75,13 @@ const path = require('path');
     t('iPhone icon and title tags', !!document.querySelector('link[rel=apple-touch-icon]') && !!document.querySelector('meta[name=apple-mobile-web-app-title]'));
     // the 9 stays light so it isn't mixed up with the 5 (Raven 2026-12-12)
     t('9 tile lighter than 5', PAL[9].bg === '#B3FFF0' && PAL[5].bg === '#00D4FF');
+    // scoreboard: 2 cards in a box, arrow + cards left (no box), card colors from board tiles, never red
+    (() => { const d = document.createElement('div'); d.innerHTML = handHTML({ tiles: [1, -2, 3, -1, 2] }, true); document.body.appendChild(d);
+      t('hand shows 2 cards in a box', d.querySelectorAll('.hbox .htile').length === 2);
+      t('arrow and cards-left outside the box', d.querySelector('.hcount').textContent === '5' && !d.querySelector('.hbox .hcount, .hbox .harrow'));
+      const tileCols = Object.values(PAL).map(x => x.bg.toUpperCase());
+      t('card colors are board tile colors, no red', Object.values(MC).every(c => tileCols.includes(c.toUpperCase()) && !['#FF4D6D', '#FF2E2E', '#FF0000'].includes(c.toUpperCase())));
+      d.remove(); })();
     // cards: start with 7; one card back per match, up to 7 in hand
     t('start with 7 cards', newHand().length === 7);
     t('1 match gives 1 card', earnCards([1,1,1,1,1], 1, 1).length === 6);
