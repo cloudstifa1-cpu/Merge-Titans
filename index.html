@@ -43,25 +43,25 @@
     .grid-wrap{padding:10px;border-radius:18px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.06);box-shadow:0 20px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.05);position:relative;overflow:hidden;}
     .grid-dots{position:absolute;inset:0;background-image:radial-gradient(circle,rgba(255,255,255,.04) 1px,transparent 1px);background-size:16px 16px;pointer-events:none;}
     .grid{display:grid;grid-template-columns:repeat(5,64px);gap:6px;position:relative;}
-    .cell{width:64px;height:64px;border-radius:12px;contain:layout paint;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900;letter-spacing:-.02em;cursor:pointer;position:relative;overflow:hidden;}
+    .cell{width:64px;height:64px;border-radius:12px;contain:layout;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900;letter-spacing:-.02em;cursor:pointer;position:relative;overflow:hidden;}
     .cell .shine{position:absolute;top:0;left:0;right:0;height:45%;background:linear-gradient(180deg,rgba(255,255,255,.18) 0%,transparent 100%);border-radius:12px 12px 0 0;pointer-events:none;}
     .cell:active{transform:scale(.93);}
 
     /* Merge: losers shrink to nothing */
     .cell.merging{animation:mergeShrink .32s ease-in forwards;pointer-events:none;}
-    @keyframes mergeShrink{0%{transform:scale(1);opacity:1;filter:brightness(1.5);}50%{transform:scale(1.15);filter:brightness(2);}100%{transform:scale(0);opacity:0;}}
+    @keyframes mergeShrink{0%{transform:scale(1);opacity:1;}100%{transform:scale(.5);opacity:0;}}
 
     /* Merge: winner pops in with new value */
-    .cell.merge-winner{animation:mergeWin .4s cubic-bezier(.17,.67,.35,1.5) forwards;}
-    @keyframes mergeWin{0%{transform:scale(0);opacity:0;filter:brightness(3);}55%{transform:scale(1.4);filter:brightness(2);}80%{transform:scale(0.9);}100%{transform:scale(1);opacity:1;filter:brightness(1);}}
+    .cell.merge-winner{animation:mergeWin .3s ease-out;}
+    @keyframes mergeWin{0%{transform:scale(1);}45%{transform:scale(1.18);}100%{transform:scale(1);}}
 
     /* New tiles fall from top */
-    .cell.falling{animation:fallIn .42s cubic-bezier(.4,0,.2,1) forwards;}
-    @keyframes fallIn{from{transform:translateY(-320px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+    .cell.falling{animation:fallIn .36s cubic-bezier(.4,0,.2,1) both;}
+    @keyframes fallIn{from{transform:translateY(calc(var(--d,1) * -70px));opacity:0;}40%{opacity:1;}to{transform:translateY(0);opacity:1;}}
 
     /* Existing tiles slide down after collapse */
-    .cell.dropping{animation:dropDown .22s ease-out forwards;}
-    @keyframes dropDown{from{transform:translateY(-70px);}to{transform:translateY(0);}}
+    .cell.dropping{animation:dropDown .22s ease-out both;}
+    @keyframes dropDown{from{transform:translateY(calc(var(--d,1) * -70px));}to{transform:translateY(0);}}
 
     .hint{margin-top:12px;text-align:center;min-height:50px;font-size:11px;color:#ffffffdd;letter-spacing:.1em;}
     .modval{font-weight:900;}
@@ -170,10 +170,12 @@ function mergeOnce(grid,maxN,pref,focus){
   return{grid:ng,info,maxN:newMax};
 }
 // cells a falling tile landed in (chain merges unite there, like a tapped merge)
-function landed(pre,post){const k=new Set();for(let c=0;c<GS;c++)for(let r=0;r<GS;r++)if(post[r][c]!==0&&pre[r][c]===0)k.add(r*GS+c);return k;}
+let dropDist={};
+function landed(pre,post){dropDist={};for(let c=0;c<GS;c++){const from=[];for(let r=0;r<GS;r++)if(pre[r][c]!==0)from.push(r);const to=[];for(let r=0;r<GS;r++)if(post[r][c]!==0)to.push(r);const off=to.length-from.length;from.forEach((fr,i)=>{const tr=to[i+off];if(tr>fr)dropDist[tr*GS+c]=tr-fr;});}const k=new Set();for(let c=0;c<GS;c++)for(let r=0;r<GS;r++)if(post[r][c]!==0&&pre[r][c]===0)k.add(r*GS+c);return k;}
 function gravity(grid){const g=grid.map(r=>[...r]);for(let c=0;c<GS;c++){const s=[];for(let r=0;r<GS;r++)if(g[r][c]!==0)s.push(g[r][c]);for(let r=GS-1;r>=0;r--)g[r][c]=s.length?s.pop():0;}return g;}
 // New tiles never land in a way that makes a free match, so nobody gets lucky combo points
 function grpSize(g,r,c){const v=g[r][c],seen=new Set([r*GS+c]),st=[[r,c]];while(st.length){const[a,b]=st.pop();for(const[dr,dc]of[[1,0],[-1,0],[0,1],[0,-1]]){const nr=a+dr,nc=b+dc,k=nr*GS+nc;if(nr>=0&&nr<GS&&nc>=0&&nc<GS&&!seen.has(k)&&g[nr][nc]===v){seen.add(k);st.push([nr,nc]);}}}return seen.size;}
+function fallDist(sp){const d={};for(const k of sp){const c=k%GS;let n=0;for(const j of sp)if(j%GS===c)n++;d[k]=n;}return d;}
 function refill(grid,maxN){const ng=grid.map(r=>[...r]),sp=new Set();for(let r=0;r<GS;r++)for(let c=0;c<GS;c++)if(ng[r][c]===0){const opts=Array.from({length:maxN},(_,i)=>i+1).sort(()=>Math.random()-.5);let v=opts[0];for(const o of opts){ng[r][c]=o;if(grpSize(ng,r,c)<3){v=o;break;}}ng[r][c]=v;sp.add(r*GS+c);}return{grid:ng,spawned:sp};}
 
 function applyCard(grid,r,c,card,mx){
@@ -193,8 +195,9 @@ function newHand(){return Array.from({length:gameLen},randCard);}
 function buildCell(v,cls,clickable,r,c){
   const pal=gp(v),div=document.createElement("div");
   div.className="cell"+(cls?" "+cls:"");
-  div.style.cssText=`background:${v===0?"rgba(255,255,255,.03)":`linear-gradient(110deg,rgba(255,255,255,.38) 0%,rgba(255,255,255,.08) 38%,rgba(0,0,0,0) 60%,rgba(0,0,0,.28) 100%),${pal.bg}`};border:${v===0?"1px solid rgba(255,255,255,.05)":"none"};color:${v===0?"transparent":pal.text};box-shadow:${v>0?`0 0 12px ${pal.glow}66,inset 4px 0 6px rgba(255,255,255,.4),inset -4px -3px 6px rgba(0,0,0,.3)`:"none"};font-size:${v>=10?"18px":"22px"};`;
-  if(v>0){const sh=document.createElement("div");sh.className="shine";div.appendChild(sh);div.appendChild(document.createTextNode(v));}
+  div.style.cssText=`background:${v===0?"rgba(255,255,255,.03)":`linear-gradient(110deg,rgba(255,255,255,.2) 0%,rgba(255,255,255,.04) 38%,rgba(0,0,0,0) 60%,rgba(0,0,0,.3) 100%),${pal.bg}`};border:${v===0?"1px solid rgba(255,255,255,.05)":"none"};color:${v===0?"transparent":pal.text};box-shadow:${v>0?`0 0 8px ${pal.glow}44,inset 4px 0 6px rgba(255,255,255,.22),inset -4px -3px 6px rgba(0,0,0,.3)`:"none"};font-size:${v>=10?"18px":"22px"};`;
+  if(v>0)div.appendChild(document.createTextNode(v));
+  if(cls&&dropDist[r*GS+c])div.style.setProperty("--d",dropDist[r*GS+c]);
   if(clickable&&v>0)div.addEventListener("click",()=>handleClick(r,c));
   return div;
 }
@@ -280,7 +283,7 @@ async function handleClick(r,c,fromCPU){
     const dropK=landed(preG,grid);focus=dropK;
     renderGrid(null,null,null,dropK);await w(260);
     const{grid:filled,spawned}=refill(grid,curMax);grid=filled;
-    renderGrid(null,null,spawned);await w(440);
+    dropDist=fallDist(spawned);renderGrid(null,null,spawned);await w(380);
   }
   renderGrid();await w(90);
   let step=0;
@@ -297,7 +300,7 @@ async function handleClick(r,c,fromCPU){
     const dropK=landed(preG,grid);focus=dropK;
     renderGrid(null,null,null,dropK);await w(260);
     const{grid:filled,spawned}=refill(grid,curMax);grid=filled;
-    renderGrid(null,null,spawned);await w(440);
+    dropDist=fallDist(spawned);renderGrid(null,null,spawned);await w(380);
     renderGrid();await w(80);
   }
   if(pts>0)showPop("+"+pts.toLocaleString());

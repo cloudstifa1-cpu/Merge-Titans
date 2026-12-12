@@ -66,6 +66,14 @@ const path = require('path');
     (() => { renderGrid(); const el = [...document.querySelectorAll('#grid > div, .grid > div, [class*=cell]')].find(d => d.style.background.includes('gradient')); t('tiles have no white edge', el && (el.style.borderStyle === 'none' || el.style.border.startsWith('none') || el.style.border === '')); t('tiles lit from the left', el && /110deg/.test(el.style.background) && /inset/.test(el.style.boxShadow) && /4px 0px 6px/.test(el.style.boxShadow)); })();
     // smoother: board swapped in one step (never blank between frames)
     (() => { const g = document.getElementById('grid'); let empty = false; const mo = new MutationObserver(() => { if (!g.children.length) empty = true; }); mo.observe(g, { childList: true }); renderGrid(); renderGrid(); mo.takeRecords(); mo.disconnect(); t('board never goes blank while redrawing', !empty && g.children.length === 25); })();
+    // smooth moves: tiles slide from where they really were; winner tile never vanishes; no heavy flash effects
+    (() => { const pre = [[1,0,0,0,0],[2,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[3,0,0,0,0]]; const post = gravity(pre); landed(pre, post);
+      t('tiles dropping 2 rows slide 2 rows', dropDist[3 * 5 + 0] === 2 && dropDist[2 * 5 + 0] === 2 && !dropDist[4 * 5 + 0]);
+      const fd = fallDist(new Set([0, 5, 1])); t('new tiles fall from just above the board', fd[0] === 2 && fd[5] === 2 && fd[1] === 1);
+      const css = [...document.styleSheets].map(ss => [...ss.cssRules].map(r => r.cssText).join(' ')).join(' ');
+      const win = (css.match(/@keyframes mergeWin[^}]*\{[^]*?\}\s*\}/) || [''])[0];
+      t('winner tile never shrinks to nothing', win && !/scale\(0\)/.test(win) && !/opacity: 0/.test(win));
+      t('no flash filters in tile animations', !/@keyframes (mergeShrink|mergeWin)[^@]*brightness/.test(css)); })();
     // cards: start with 7; one card back per match, up to 7 in hand
     t('start with 7 cards', newHand().length === 7);
     t('1 match gives 1 card', earnCards([1,1,1,1,1], 1, 1).length === 6);
