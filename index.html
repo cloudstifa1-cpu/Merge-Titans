@@ -38,12 +38,12 @@
     .harrow{margin-left:8px;color:#fff;font-size:18px;text-shadow:0 0 6px #7DF9FF;}
     .hcount{margin-left:6px;color:#fff;font-size:20px;font-weight:900;text-shadow:0 0 8px #7DF9FF;}
     .htile.next{animation:npulse 1.4s ease-in-out infinite;}
-    @keyframes npulse{0%,100%{filter:brightness(1);}50%{filter:brightness(1.4);}}
+    @keyframes npulse{0%,100%{opacity:1;}50%{opacity:.82;}}
     @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.55;}}
     .grid-wrap{padding:10px;border-radius:18px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.06);box-shadow:0 20px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.05);position:relative;overflow:hidden;}
     .grid-dots{position:absolute;inset:0;background-image:radial-gradient(circle,rgba(255,255,255,.04) 1px,transparent 1px);background-size:16px 16px;pointer-events:none;}
     .grid{display:grid;grid-template-columns:repeat(5,64px);gap:6px;position:relative;}
-    .cell{width:64px;height:64px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900;letter-spacing:-.02em;cursor:pointer;position:relative;overflow:hidden;}
+    .cell{width:64px;height:64px;border-radius:12px;contain:layout paint;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900;letter-spacing:-.02em;cursor:pointer;position:relative;overflow:hidden;}
     .cell .shine{position:absolute;top:0;left:0;right:0;height:45%;background:linear-gradient(180deg,rgba(255,255,255,.18) 0%,transparent 100%);border-radius:12px 12px 0 0;pointer-events:none;}
     .cell:active{transform:scale(.93);}
 
@@ -120,7 +120,7 @@
 <div id="settings" class="overlay" hidden></div>
 <script>
 const GS=5;
-const PAL={0:{bg:"#111122",glow:"transparent",text:"#222244"},1:{bg:"#FF2E9A",glow:"#FF2E9A",text:"#fff"},2:{bg:"#FF7A1A",glow:"#FF7A1A",text:"#fff"},3:{bg:"#FFF01F",glow:"#FFF01F",text:"#1a1a00"},4:{bg:"#39FF14",glow:"#39FF14",text:"#001a00"},5:{bg:"#00A8FF",glow:"#00A8FF",text:"#001a22"},6:{bg:"#9D4DFF",glow:"#9D4DFF",text:"#fff"},7:{bg:"#FF3355",glow:"#FF3355",text:"#fff"},8:{bg:"#FFAA00",glow:"#FFAA00",text:"#1a0800"},9:{bg:"#A8FFF2",glow:"#5CFFE6",text:"#001a13"},10:{bg:"#F04DFF",glow:"#F04DFF",text:"#fff"}};
+const PAL={0:{bg:"#111122",glow:"transparent",text:"#222244"},1:{bg:"#FF3CAC",glow:"#FF3CAC",text:"#fff"},2:{bg:"#FF6B35",glow:"#FF6B35",text:"#fff"},3:{bg:"#FFD23F",glow:"#FFD23F",text:"#1a1a00"},4:{bg:"#3BFF73",glow:"#3BFF73",text:"#001a00"},5:{bg:"#00D4FF",glow:"#00D4FF",text:"#001a22"},6:{bg:"#784DFF",glow:"#784DFF",text:"#fff"},7:{bg:"#FF4D6D",glow:"#FF4D6D",text:"#fff"},8:{bg:"#FF9500",glow:"#FF9500",text:"#1a0800"},9:{bg:"#B3FFF0",glow:"#00FFD1",text:"#001a13"},10:{bg:"#E040FB",glow:"#E040FB",text:"#fff"}};
 const MC={"+1":"#3BFF73","-1":"#FFA05C","+2":"#00D4FF","-2":"#FF7AD1","+3":"#FFD23F","-3":"#FF7A93","+4":"#7DF9FF","-4":"#FF6B6B","+5":"#B6FF3B","-5":"#FFB04D","+6":"#5CA8FF","-6":"#FF66BA","+7":"#FFFFFF","-7":"#FF6E6E","×2":"#E040FB"};
 function gp(v){return PAL[Math.min(v,10)]||PAL[10];}
 // Hand: next 2 cards in a glowing box, then an arrow pointing back at them and how many cards are left
@@ -193,14 +193,14 @@ function newHand(){return Array.from({length:gameLen},randCard);}
 function buildCell(v,cls,clickable,r,c){
   const pal=gp(v),div=document.createElement("div");
   div.className="cell"+(cls?" "+cls:"");
-  div.style.cssText=`background:${v===0?"rgba(255,255,255,.03)":`linear-gradient(110deg,rgba(255,255,255,.38) 0%,rgba(255,255,255,.08) 38%,rgba(0,0,0,0) 60%,rgba(0,0,0,.28) 100%),${pal.bg}`};border:${v===0?"1px solid rgba(255,255,255,.05)":"none"};color:${v===0?"transparent":pal.text};box-shadow:${v>0?`0 0 18px ${pal.glow}cc,0 0 6px ${pal.glow},inset 4px 0 6px rgba(255,255,255,.45),inset 0 3px 5px rgba(255,255,255,.2),inset -5px -4px 8px rgba(0,0,0,.35),4px 4px 8px rgba(0,0,0,.55)`:"none"};font-size:${v>=10?"18px":"22px"};`;
+  div.style.cssText=`background:${v===0?"rgba(255,255,255,.03)":`linear-gradient(110deg,rgba(255,255,255,.38) 0%,rgba(255,255,255,.08) 38%,rgba(0,0,0,0) 60%,rgba(0,0,0,.28) 100%),${pal.bg}`};border:${v===0?"1px solid rgba(255,255,255,.05)":"none"};color:${v===0?"transparent":pal.text};box-shadow:${v>0?`0 0 12px ${pal.glow}66,inset 4px 0 6px rgba(255,255,255,.4),inset -4px -3px 6px rgba(0,0,0,.3)`:"none"};font-size:${v>=10?"18px":"22px"};`;
   if(v>0){const sh=document.createElement("div");sh.className="shine";div.appendChild(sh);div.appendChild(document.createTextNode(v));}
   if(clickable&&v>0)div.addEventListener("click",()=>handleClick(r,c));
   return div;
 }
 
 function renderGrid(mergeKeys=null,winKeys=null,fallingKeys=null,dropKeys=null){
-  const el=document.getElementById("grid");el.innerHTML="";
+  const el=document.getElementById("grid"),frag=document.createDocumentFragment();
   const ok=!busy&&!gameOver&&!isCPU();
   for(let r=0;r<GS;r++)for(let c=0;c<GS;c++){
     const v=grid[r][c],k=r*GS+c;
@@ -209,8 +209,9 @@ function renderGrid(mergeKeys=null,winKeys=null,fallingKeys=null,dropKeys=null){
     else if(winKeys&&winKeys.has(k))cls="merge-winner";
     else if(fallingKeys&&fallingKeys.has(k))cls="falling";
     else if(dropKeys&&dropKeys.has(k))cls="dropping";
-    el.appendChild(buildCell(v,cls,ok,r,c));
+    frag.appendChild(buildCell(v,cls,ok,r,c));
   }
+  el.replaceChildren(frag);
 }
 
 

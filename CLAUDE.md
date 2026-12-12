@@ -33,6 +33,7 @@ Web version (iPhone + Android, add to home screen): Cloudflare Worker `merge-tit
 - 2026-12-10 (Raven): browser-installable version: manifest (512 icon), iPhone tags, offline `sw.js`, INSTALL APP button / iPhone "Add to Home Screen" tip on the menu (web only, not in the APK), Cloudflare config.
 - 2026-12-12 (Raven): neon tile colors (brighter, stronger glow, white edge); 9 is pale aqua, clearly lighter than the blue 5. Hand shows only the next 2 cards in a glowing box (`handHTML`), then ◀ and the number of cards left (no box). Card colors brighter, negatives especially; next card pulses brighter instead of fading.
 - 2026-12-12 (Raven): board tiles: white edge removed; 3D look lit from the left (gradient + inner highlight left/top, shade right/bottom, drop shadow down-right).
+- 2026-12-12 (Raven): neon removed (hurt Raven's eyes): original tile colors back, 9 stays light (#B3FFF0), 3D kept but lighter. Smoother: board drawn off-screen and swapped in one step (`replaceChildren`), fewer shadows per tile, `contain` on cells, opacity pulse instead of filter.
 
 ## Next
 - (Raven to fill in)

@@ -60,9 +60,12 @@ const path = require('path');
       const lum = h => { const n = parseInt(h.slice(1), 16); return 0.2126 * (n >> 16) + 0.7152 * (n >> 8 & 255) + 0.0722 * (n & 255); };
       t('negative cards are bright', ['-1', '-2', '-3', '-4', '-5', '-6', '-7'].every(k => lum(MC[k]) > 120));
       t('9 tile clearly lighter than 5', lum(PAL[9].bg) - lum(PAL[5].bg) > 60);
+      t('original tile colors back (not neon)', PAL[5].bg === '#00D4FF' && PAL[1].bg === '#FF3CAC' && PAL[4].bg === '#3BFF73');
       d.remove(); })();
     // board tiles: no white edge, lit from the left (3D)
     (() => { renderGrid(); const el = [...document.querySelectorAll('#grid > div, .grid > div, [class*=cell]')].find(d => d.style.background.includes('gradient')); t('tiles have no white edge', el && (el.style.borderStyle === 'none' || el.style.border.startsWith('none') || el.style.border === '')); t('tiles lit from the left', el && /110deg/.test(el.style.background) && /inset/.test(el.style.boxShadow) && /4px 0px 6px/.test(el.style.boxShadow)); })();
+    // smoother: board swapped in one step (never blank between frames)
+    (() => { const g = document.getElementById('grid'); let empty = false; const mo = new MutationObserver(() => { if (!g.children.length) empty = true; }); mo.observe(g, { childList: true }); renderGrid(); renderGrid(); mo.takeRecords(); mo.disconnect(); t('board never goes blank while redrawing', !empty && g.children.length === 25); })();
     // cards: start with 7; one card back per match, up to 7 in hand
     t('start with 7 cards', newHand().length === 7);
     t('1 match gives 1 card', earnCards([1,1,1,1,1], 1, 1).length === 6);
