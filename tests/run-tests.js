@@ -50,7 +50,10 @@ const path = require('path');
     { const css=[...document.styleSheets].map(ss=>{try{return [...ss.cssRules].map(r=>r.cssText).join('')}catch(e){return ''}}).join('');
       const kf=css.match(/@keyframes (mergeShrink|mergeWin)[^@]*/g)||[]; t('merge animations use no filters', kf.length===2 && kf.every(k=>!k.includes('filter'))); }
     { const c=buildCell(5,'',false,0,0); t('3D tiles: lit-from-left gradient, inset shading, no shine layer, no GPU tricks', c.style.background.includes('linear-gradient') && c.style.boxShadow.includes('inset') && !c.querySelector('.shine') && !/will-change|translateZ/.test(document.documentElement.outerHTML)); }
-    t('code waits for full merge pop', /renderGrid\(null,wKeys\);await w\((\d+)\)/.test(handleClick.toString()) && +RegExp.$1>=400);
+    t('code waits for full merge pop (until the animation really ends)', /renderGrid\(null,wKeys\);await settle\(/.test(handleClick.toString()));
+    t('merge winner never vanishes (shrinking group skips it)', /wKeys\)mKeys\.delete/.test(handleClick.toString()));
+    { renderGrid(); const b=[...document.getElementById('grid').children]; busy=true; renderGrid(); const a2=[...document.getElementById('grid').children]; busy=false;
+      t('a tap does not rebuild the whole board', a2.every((e,i)=>e===b[i])); }
     // ending: when one player is out, the other plays only until they pass them
     const P = (sc, n, turns) => ({ name: 'x', score: sc, tiles: Array(n).fill(1), bestTile: 1, turns: turns || 0 });
     gameLen = 7;

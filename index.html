@@ -47,8 +47,8 @@
     @keyframes mergeShrink{0%{transform:scale(1);opacity:1;}50%{transform:scale(1.15);}100%{transform:scale(0);opacity:0;}}
 
     /* Merge: winner pops in with new value */
-    .cell.merge-winner{animation:mergeWin .4s cubic-bezier(.17,.67,.35,1.5) forwards;}
-    @keyframes mergeWin{0%{transform:scale(0);opacity:0;}55%{transform:scale(1.4);opacity:1;}80%{transform:scale(0.9);}100%{transform:scale(1);opacity:1;}}
+    .cell.merge-winner{animation:mergeWin .3s ease-out;}
+    @keyframes mergeWin{0%{transform:scale(1);}45%{transform:scale(1.18);}100%{transform:scale(1);}}
 
     /* New tiles fall from top */
     .cell.falling{animation:fallIn .42s cubic-bezier(.4,0,.2,1) forwards;}
@@ -120,6 +120,8 @@ const MC={"+1":"#3BFF73","-1":"#FF6B35","+2":"#00D4FF","-2":"#FF3CAC","+3":"#FFD
 function gp(v){return PAL[Math.min(v,10)]||PAL[10];}
 function cl(t){return t==='x2'?'×2':(t>0?'+'+t:''+t);}
 function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+// waits until every moving tile on the board has finished its animation (cap = safety limit in ms)
+function animDone(cap){const els=[...document.querySelectorAll('#grid .merging,#grid .merge-winner,#grid .falling,#grid .dropping')];if(!els.length)return Promise.resolve();return Promise.race([Promise.all(els.map(e=>new Promise(r=>e.addEventListener('animationend',r,{once:true})))),sleep(cap)]);}
 function load(k,d){try{return Object.assign({},d,JSON.parse(localStorage.getItem(k)||'{}'));}catch(e){return Object.assign({},d);}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
 const DEF={winBy:'score',combos:true,length:7,threes:true,power:true,diff:'medium',sound:true,buzz:true};
@@ -209,9 +211,9 @@ function renderGrid(mergeKeys=null,winKeys=null,fallingKeys=null,dropKeys=null){
     else if(fallingKeys&&fallingKeys.has(k))cls="falling";
     else if(dropKeys&&dropKeys.has(k))cls="dropping";
     const d=cls==="falling"?(fallingKeys.get?fallingKeys.get(k):4):cls==="dropping"?(dropKeys.get?dropKeys.get(k):1):0;
-    const sig=v+"|"+ok;
+    const sig=String(v);
     if(!fresh&&!cls&&old[k].dataset.sig===sig)continue; // unchanged tile: keep it
-    const cell=buildCell(v,cls,ok,r,c);cell.dataset.sig=cls?"":sig;if(d)cell.style.setProperty("--d",d);
+    const cell=buildCell(v,cls,true,r,c);cell.dataset.sig=cls?"":sig;if(d)cell.style.setProperty("--d",d);
     if(fresh)el.appendChild(cell);else old[k].replaceWith(cell);
   }
 }
@@ -266,7 +268,7 @@ async function handleClick(r,c,fromCPU){
   if(isCPU()&&!fromCPU)return;
   const ci=turn%2,player=players[ci];
   if(!player.tiles.length)return;
-  const myGen=gen,w=async ms=>{await sleep(ms);if(myGen!==gen)throw"stale";};
+  const myGen=gen,w=async ms=>{await sleep(ms);if(myGen!==gen)throw"stale";},settle=async cap=>{await animDone(cap);if(myGen!==gen)throw"stale";};
   if(mode===1&&!fromCPU&&!undoUsed)undoSnap=JSON.stringify({grid,maxN,turn,players});
   busy=true;
   try{
@@ -280,27 +282,28 @@ async function handleClick(r,c,fromCPU){
     renderGrid();await w(150);
     const preG=grid.map(r=>[...r]);grid=gravity(grid);
     const dropK=landed(preG,grid);focus=dropK;
-    renderGrid(null,null,null,dropDist(preG,grid));await w(260);
+    renderGrid(null,null,null,dropDist(preG,grid));await settle(500);
     const{grid:filled,spawned}=refill(grid,curMax);grid=filled;
-    renderGrid(null,null,fallDist(spawned));await w(440);
+    renderGrid(null,null,fallDist(spawned));await settle(700);
   }
-  renderGrid();await w(90);
+  renderGrid();await w(16);
   let step=0;
   while(true){
     const res=mergeOnce(grid,curMax,step===0?pref:null,focus);if(!res)break;step++;
     const mKeys=new Set(),wKeys=new Set();
     for(const{grp,winner}of res.info){for(const[rr,cc]of grp)mKeys.add(rr*GS+cc);wKeys.add(winner[0]*GS+winner[1]);}
-    renderGrid(mKeys,null);await w(320);
+    for(const k of wKeys)mKeys.delete(k);
+    renderGrid(mKeys,null);await settle(600);
     for(const{nv,grp}of res.info){pts+=scoreMerge(nv,grp.length,step);mergeCount++;if(nv>newBest)newBest=nv;}
     sfx.merge(step);if(step>=2&&S.combos)showPop("COMBO ×"+step,"callout");
     curMax=res.maxN;grid=res.grid;
-    renderGrid(null,wKeys);await w(410);
+    renderGrid(null,wKeys);await settle(550);
     const preG=grid.map(r=>[...r]);grid=gravity(grid);
     const dropK=landed(preG,grid);focus=dropK;
-    renderGrid(null,null,null,dropDist(preG,grid));await w(260);
+    renderGrid(null,null,null,dropDist(preG,grid));await settle(500);
     const{grid:filled,spawned}=refill(grid,curMax);grid=filled;
-    renderGrid(null,null,fallDist(spawned));await w(440);
-    renderGrid();await w(80);
+    renderGrid(null,null,fallDist(spawned));await settle(700);
+    renderGrid();await w(16);
   }
   if(pts>0)showPop("+"+pts.toLocaleString());
   maxN=curMax;

@@ -41,6 +41,7 @@ Web version (iPhone + Android, add to home screen): Cloudflare Worker `merge-tit
 
 - 2026-12-12 (Raven): jerky fix, safe parts only (no GPU/3D/neon): merge pop waits its full .4s (410ms); no brightness filters in merge animations; tiles drop/fall their real distance (`dropDist`, `fallDist`, CSS `--d`); `renderGrid` keeps unchanged tiles (`data-sig`), rebuilds only changed/animated ones. 6 tests.
 - 2026-12-12 (Raven): calm 3D tiles back (lit from left, inset shading, soft glow, no shine) on top of the smooth fix. Still no GPU layers / hardware-layer WebView.
+- 2026-12-12 (Raven): merge still jerky: each step now waits for the real `animationend` (`animDone`/`settle`, with a safety cap) instead of guessed timers; taps no longer rebuild all 25 tiles (tile sig is just the number; every tile listens, `handleClick` guards); merge winner stays put while others shrink, then a small pop (no vanish); dead pauses cut to one frame.
 
 ## Next
 - (Raven to fill in)
