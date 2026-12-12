@@ -53,6 +53,14 @@ const path = require('path');
     t('no install button inside the APK', installBtn() === '');
     t('install button when browser offers it', (() => { const p = location; let ok; try { window.__l = 1; } catch (e) {} instEvt = { prompt() {} }; const real = isWeb; isWeb = () => true; ok = /INSTALL APP/.test(installBtn()); instEvt = null; isIOS = () => true; ok = ok && /Add to Home Screen/.test(installBtn()); isWeb = real; return ok; })());
     t('iPhone icon and title tags', !!document.querySelector('link[rel=apple-touch-icon]') && !!document.querySelector('meta[name=apple-mobile-web-app-title]'));
+    // hand: 2 cards in a box, arrow, cards-left number (no box around those); neon tiles, 9 lighter than 5
+    (() => { const d = document.createElement('div'); d.innerHTML = handHTML({ tiles: [1, -2, 3, -1, 2] }, true); document.body.appendChild(d);
+      t('hand shows only 2 cards, in a box', d.querySelectorAll('.hbox .htile').length === 2);
+      t('arrow and cards-left number outside the box', d.querySelector('.harrow') && d.querySelector('.hcount').textContent === '5' && !d.querySelector('.hbox .hcount') && !d.querySelector('.hbox .harrow'));
+      const lum = h => { const n = parseInt(h.slice(1), 16); return 0.2126 * (n >> 16) + 0.7152 * (n >> 8 & 255) + 0.0722 * (n & 255); };
+      t('negative cards are bright', ['-1', '-2', '-3', '-4', '-5', '-6', '-7'].every(k => lum(MC[k]) > 120));
+      t('9 tile clearly lighter than 5', lum(PAL[9].bg) - lum(PAL[5].bg) > 60);
+      d.remove(); })();
     // cards: start with 7; one card back per match, up to 7 in hand
     t('start with 7 cards', newHand().length === 7);
     t('1 match gives 1 card', earnCards([1,1,1,1,1], 1, 1).length === 6);

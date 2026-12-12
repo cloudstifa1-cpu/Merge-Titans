@@ -33,7 +33,12 @@
     .hand{display:flex;gap:3px;margin-top:8px;align-items:center;}
     .htile{width:32px;height:32px;flex-shrink:0;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;letter-spacing:-.02em;}
     .more{font-size:13px;font-weight:700;color:#fff;padding:0 2px;white-space:nowrap;}
-    .htile.next{animation:pulse 1.4s ease-in-out infinite;}
+    .hbox{display:flex;gap:4px;padding:4px;border-radius:11px;border:2px solid rgba(125,249,255,.45);box-shadow:0 0 6px rgba(125,249,255,.25);}
+    .hbox.on{border-color:#7DF9FF;box-shadow:0 0 12px #7DF9FFaa,inset 0 0 8px #7DF9FF44;}
+    .harrow{margin-left:8px;color:#fff;font-size:18px;text-shadow:0 0 6px #7DF9FF;}
+    .hcount{margin-left:6px;color:#fff;font-size:20px;font-weight:900;text-shadow:0 0 8px #7DF9FF;}
+    .htile.next{animation:npulse 1.4s ease-in-out infinite;}
+    @keyframes npulse{0%,100%{filter:brightness(1);}50%{filter:brightness(1.4);}}
     @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.55;}}
     .grid-wrap{padding:10px;border-radius:18px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.06);box-shadow:0 20px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.05);position:relative;overflow:hidden;}
     .grid-dots{position:absolute;inset:0;background-image:radial-gradient(circle,rgba(255,255,255,.04) 1px,transparent 1px);background-size:16px 16px;pointer-events:none;}
@@ -115,9 +120,11 @@
 <div id="settings" class="overlay" hidden></div>
 <script>
 const GS=5;
-const PAL={0:{bg:"#111122",glow:"transparent",text:"#222244"},1:{bg:"#FF3CAC",glow:"#FF3CAC",text:"#fff"},2:{bg:"#FF6B35",glow:"#FF6B35",text:"#fff"},3:{bg:"#FFD23F",glow:"#FFD23F",text:"#1a1a00"},4:{bg:"#3BFF73",glow:"#3BFF73",text:"#001a00"},5:{bg:"#00D4FF",glow:"#00D4FF",text:"#001a22"},6:{bg:"#784DFF",glow:"#784DFF",text:"#fff"},7:{bg:"#FF4D6D",glow:"#FF4D6D",text:"#fff"},8:{bg:"#FF9500",glow:"#FF9500",text:"#1a0800"},9:{bg:"#00FFD1",glow:"#00FFD1",text:"#001a13"},10:{bg:"#E040FB",glow:"#E040FB",text:"#fff"}};
-const MC={"+1":"#3BFF73","-1":"#FF6B35","+2":"#00D4FF","-2":"#FF3CAC","+3":"#FFD23F","-3":"#FF4D6D","+4":"#7DF9FF","-4":"#FF2E2E","+5":"#B6FF3B","-5":"#FF7A00","+6":"#5CA8FF","-6":"#FF1F8F","+7":"#FFFFFF","-7":"#FF0000","×2":"#E040FB"};
+const PAL={0:{bg:"#111122",glow:"transparent",text:"#222244"},1:{bg:"#FF2E9A",glow:"#FF2E9A",text:"#fff"},2:{bg:"#FF7A1A",glow:"#FF7A1A",text:"#fff"},3:{bg:"#FFF01F",glow:"#FFF01F",text:"#1a1a00"},4:{bg:"#39FF14",glow:"#39FF14",text:"#001a00"},5:{bg:"#00A8FF",glow:"#00A8FF",text:"#001a22"},6:{bg:"#9D4DFF",glow:"#9D4DFF",text:"#fff"},7:{bg:"#FF3355",glow:"#FF3355",text:"#fff"},8:{bg:"#FFAA00",glow:"#FFAA00",text:"#1a0800"},9:{bg:"#A8FFF2",glow:"#5CFFE6",text:"#001a13"},10:{bg:"#F04DFF",glow:"#F04DFF",text:"#fff"}};
+const MC={"+1":"#3BFF73","-1":"#FFA05C","+2":"#00D4FF","-2":"#FF7AD1","+3":"#FFD23F","-3":"#FF7A93","+4":"#7DF9FF","-4":"#FF6B6B","+5":"#B6FF3B","-5":"#FFB04D","+6":"#5CA8FF","-6":"#FF66BA","+7":"#FFFFFF","-7":"#FF6E6E","×2":"#E040FB"};
 function gp(v){return PAL[Math.min(v,10)]||PAL[10];}
+// Hand: next 2 cards in a glowing box, then an arrow pointing back at them and how many cards are left
+function handHTML(p,a){if(!p.tiles.length)return"";const cards=p.tiles.slice(0,2).map((t,ti)=>{const l=cl(t),mc=MC[l]||"#fff",nx=ti===0&&a;return`<div class="htile${nx?" next":""}" style="background:${mc}${nx?"33":"1a"};border:2px solid ${mc};color:${mc};text-shadow:0 0 6px ${mc};box-shadow:0 0 ${nx?10:5}px ${mc}${nx?"aa":"66"};">${l}</div>`;}).join("");return`<div class="hbox${a?" on":""}">${cards}</div><span class="harrow">◀</span><span class="hcount">${p.tiles.length}</span>`;}
 function cl(t){return t==='x2'?'×2':(t>0?'+'+t:''+t);}
 function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
 function load(k,d){try{return Object.assign({},d,JSON.parse(localStorage.getItem(k)||'{}'));}catch(e){return Object.assign({},d);}}
@@ -186,7 +193,7 @@ function newHand(){return Array.from({length:gameLen},randCard);}
 function buildCell(v,cls,clickable,r,c){
   const pal=gp(v),div=document.createElement("div");
   div.className="cell"+(cls?" "+cls:"");
-  div.style.cssText=`background:${v===0?"rgba(255,255,255,.03)":pal.bg};border:1px solid ${v===0?"rgba(255,255,255,.05)":pal.glow+"44"};color:${v===0?"transparent":pal.text};box-shadow:${v>0?`0 0 14px ${pal.glow}77,0 2px 8px rgba(0,0,0,.5)`:"none"};font-size:${v>=10?"18px":"22px"};`;
+  div.style.cssText=`background:${v===0?"rgba(255,255,255,.03)":pal.bg};border:2px solid ${v===0?"rgba(255,255,255,.05)":"rgba(255,255,255,.55)"};color:${v===0?"transparent":pal.text};box-shadow:${v>0?`0 0 18px ${pal.glow}cc,0 0 6px ${pal.glow},inset 0 0 10px rgba(255,255,255,.35),0 2px 8px rgba(0,0,0,.5)`:"none"};font-size:${v>=10?"18px":"22px"};`;
   if(v>0){const sh=document.createElement("div");sh.className="shine";div.appendChild(sh);div.appendChild(document.createTextNode(v));}
   if(clickable&&v>0)div.addEventListener("click",()=>handleClick(r,c));
   return div;
@@ -210,7 +217,7 @@ function renderGrid(mergeKeys=null,winKeys=null,fallingKeys=null,dropKeys=null){
 function renderPlayers(){
   document.getElementById("players").innerHTML=players.map((p,i)=>{
     const a=i===(turn%2)&&!gameOver;
-    const th=p.tiles.slice(0,4).map((t,ti)=>{const l=cl(t),mc=MC[l]||"#fff",nx=ti===0&&a;return`<div class="htile${nx?" next":""}" style="background:${nx?mc+"22":"rgba(255,255,255,.04)"};border:1.5px solid ${nx?mc:"rgba(255,255,255,.15)"};color:${nx?mc:"#ffffffbb"};box-shadow:${nx?`0 0 8px ${mc}88`:"none"};">${l}</div>`;}).join("");
+    const th=handHTML(p,a);
     return`<div class="player ${a?"active":"inactive"}"><div class="phead"><span class="pname">${p.name}${a?" ▶":""}</span><span class="pbest">BEST ${p.bestTile}</span></div><div class="pscore">${p.score.toLocaleString()}</div><div class="hand">${th}${!p.tiles.length?'<span style="font-size:10px;color:#ffffffbb">empty</span>':""}</div></div>`;
   }).join("");
 }
