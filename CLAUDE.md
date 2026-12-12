@@ -13,10 +13,10 @@ Merge Titans: Merge-number battle game for Android (APK). 1 player vs computer, 
 - Text bright and high contrast.
 - Built-in AI assistant in every app.
 - Avoid passwords; no paid services without warning Raven first with the cost.
-- This repo is public on purpose. Don't make it private.
+- Repo is now `Merge-Titans` and private (Raven changed it 2026-12-12). Keep it as Raven set it.
 
 ## How builds work
-Push to `main` → GitHub Actions runs the checks and `tests/run-tests.js`, then builds the APK (test key in `android/testkey/`) and puts it on the **"latest" release**. It's a phone app (APK), not a website. For Google Play, a separate upload key is made at first upload.
+Push to `main` → GitHub Actions (2026-12-12: GitHub blocked runs for a billing/spending-limit problem; build the APK in the chat with `android/build.sh` and SDK from dl.google.com until fixed) runs the checks and `tests/run-tests.js`, then builds the APK (test key in `android/testkey/`) and puts it on the **"latest" release**. It's a phone app (APK), not a website. For Google Play, a separate upload key is made at first upload.
 Run `python3 .github/basic_checks.py` before pushing.
 Web version (iPhone + Android, add to home screen): Cloudflare Worker `merge-titans` (merge-titans.cloudstifa1.workers.dev) (`wrangler.jsonc`, `.assetsignore` keeps android/tests/keys off the web, `_headers`, offline cache `sw.js`). Imported from this repo, so every push to `main` redeploys it.
 
