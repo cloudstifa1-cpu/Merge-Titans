@@ -38,6 +38,18 @@ const path = require('path');
     showMenu(); t('menu title big and fits', titleOk());
     showSettings(); t('settings title big and fits', titleOk());
     showHow(); t('how-to title big and fits', titleOk());
+    // smooth board: real drop/fall distances, unchanged tiles kept, no brightness filters, full merge pop
+    { const pre=[[5,0,0,0,0],[3,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,1,1,1,1]]; const dd=dropDist(pre,gravity(pre));
+      t('dropDist: each tile falls its real rows', dd.get(4*GS+0)===3 && dd.get(3*GS+0)===3 && dd.size===2); }
+    { const fd=fallDist(new Set([0,GS,2*GS,1])); t('fallDist: new tiles fall from above by column count', fd.get(0)===3 && fd.get(2*GS)===3 && fd.get(1)===1); }
+    { hideAll(); mode=2; gameOver=false; busy=false; turn=0; renderGrid(); const before=[...document.getElementById('grid').children];
+      grid[0][0]=grid[0][0]===1?2:1; renderGrid(); const after=[...document.getElementById('grid').children];
+      t('renderGrid keeps unchanged tiles', after.length===25 && after[0]!==before[0] && after.slice(1).every((e,i)=>e===before[i+1])); }
+    { renderGrid(null,null,null,new Map([[7,3]])); const c=document.getElementById('grid').children[7];
+      t('dropping tile gets its distance', c.classList.contains('dropping') && c.style.getPropertyValue('--d')==='3'); renderGrid(); }
+    { const css=[...document.styleSheets].map(ss=>{try{return [...ss.cssRules].map(r=>r.cssText).join('')}catch(e){return ''}}).join('');
+      const kf=css.match(/@keyframes (mergeShrink|mergeWin)[^@]*/g)||[]; t('merge animations use no filters', kf.length===2 && kf.every(k=>!k.includes('filter'))); }
+    t('code waits for full merge pop', /renderGrid\(null,wKeys\);await w\((\d+)\)/.test(handleClick.toString()) && +RegExp.$1>=400);
     // ending: when one player is out, the other plays only until they pass them
     const P = (sc, n, turns) => ({ name: 'x', score: sc, tiles: Array(n).fill(1), bestTile: 1, turns: turns || 0 });
     gameLen = 7;

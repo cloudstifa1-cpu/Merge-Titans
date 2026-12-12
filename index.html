@@ -44,19 +44,19 @@
 
     /* Merge: losers shrink to nothing */
     .cell.merging{animation:mergeShrink .32s ease-in forwards;pointer-events:none;}
-    @keyframes mergeShrink{0%{transform:scale(1);opacity:1;filter:brightness(1.5);}50%{transform:scale(1.15);filter:brightness(2);}100%{transform:scale(0);opacity:0;}}
+    @keyframes mergeShrink{0%{transform:scale(1);opacity:1;}50%{transform:scale(1.15);}100%{transform:scale(0);opacity:0;}}
 
     /* Merge: winner pops in with new value */
     .cell.merge-winner{animation:mergeWin .4s cubic-bezier(.17,.67,.35,1.5) forwards;}
-    @keyframes mergeWin{0%{transform:scale(0);opacity:0;filter:brightness(3);}55%{transform:scale(1.4);filter:brightness(2);}80%{transform:scale(0.9);}100%{transform:scale(1);opacity:1;filter:brightness(1);}}
+    @keyframes mergeWin{0%{transform:scale(0);opacity:0;}55%{transform:scale(1.4);opacity:1;}80%{transform:scale(0.9);}100%{transform:scale(1);opacity:1;}}
 
     /* New tiles fall from top */
     .cell.falling{animation:fallIn .42s cubic-bezier(.4,0,.2,1) forwards;}
-    @keyframes fallIn{from{transform:translateY(-320px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+    @keyframes fallIn{from{transform:translateY(calc(var(--d,4) * -70px));opacity:0;}to{transform:translateY(0);opacity:1;}}
 
     /* Existing tiles slide down after collapse */
     .cell.dropping{animation:dropDown .22s ease-out forwards;}
-    @keyframes dropDown{from{transform:translateY(-70px);}to{transform:translateY(0);}}
+    @keyframes dropDown{from{transform:translateY(calc(var(--d,1) * -70px));}to{transform:translateY(0);}}
 
     .hint{margin-top:12px;text-align:center;min-height:50px;font-size:11px;color:#ffffffdd;letter-spacing:.1em;}
     .modval{font-weight:900;}
@@ -163,6 +163,10 @@ function mergeOnce(grid,maxN,pref,focus){
   return{grid:ng,info,maxN:newMax};
 }
 // cells a falling tile landed in (chain merges unite there, like a tapped merge)
+// how many rows each tile fell (key -> rows), for the drop animation
+function dropDist(pre,post){const m=new Map();for(let c=0;c<GS;c++){const a=[],b=[];for(let r=GS-1;r>=0;r--){if(pre[r][c]!==0)a.push(r);if(post[r][c]!==0)b.push(r);}for(let i=0;i<b.length;i++)if(b[i]>a[i])m.set(b[i]*GS+c,b[i]-a[i]);}return m;}
+// new tiles fall from above the board: rows = number of new tiles in that column
+function fallDist(spawned){const n=new Array(GS).fill(0);for(const k of spawned)n[k%GS]++;const m=new Map();for(const k of spawned)m.set(k,n[k%GS]);return m;}
 function landed(pre,post){const k=new Set();for(let c=0;c<GS;c++)for(let r=0;r<GS;r++)if(post[r][c]!==0&&pre[r][c]===0)k.add(r*GS+c);return k;}
 function gravity(grid){const g=grid.map(r=>[...r]);for(let c=0;c<GS;c++){const s=[];for(let r=0;r<GS;r++)if(g[r][c]!==0)s.push(g[r][c]);for(let r=GS-1;r>=0;r--)g[r][c]=s.length?s.pop():0;}return g;}
 // New tiles never land in a way that makes a free match, so nobody gets lucky combo points
@@ -193,7 +197,8 @@ function buildCell(v,cls,clickable,r,c){
 }
 
 function renderGrid(mergeKeys=null,winKeys=null,fallingKeys=null,dropKeys=null){
-  const el=document.getElementById("grid");el.innerHTML="";
+  const el=document.getElementById("grid"),old=el.children,fresh=old.length!==GS*GS;
+  if(fresh)el.innerHTML="";
   const ok=!busy&&!gameOver&&!isCPU();
   for(let r=0;r<GS;r++)for(let c=0;c<GS;c++){
     const v=grid[r][c],k=r*GS+c;
@@ -202,7 +207,11 @@ function renderGrid(mergeKeys=null,winKeys=null,fallingKeys=null,dropKeys=null){
     else if(winKeys&&winKeys.has(k))cls="merge-winner";
     else if(fallingKeys&&fallingKeys.has(k))cls="falling";
     else if(dropKeys&&dropKeys.has(k))cls="dropping";
-    el.appendChild(buildCell(v,cls,ok,r,c));
+    const d=cls==="falling"?(fallingKeys.get?fallingKeys.get(k):4):cls==="dropping"?(dropKeys.get?dropKeys.get(k):1):0;
+    const sig=v+"|"+ok;
+    if(!fresh&&!cls&&old[k].dataset.sig===sig)continue; // unchanged tile: keep it
+    const cell=buildCell(v,cls,ok,r,c);cell.dataset.sig=cls?"":sig;if(d)cell.style.setProperty("--d",d);
+    if(fresh)el.appendChild(cell);else old[k].replaceWith(cell);
   }
 }
 
@@ -270,9 +279,9 @@ async function handleClick(r,c,fromCPU){
     renderGrid();await w(150);
     const preG=grid.map(r=>[...r]);grid=gravity(grid);
     const dropK=landed(preG,grid);focus=dropK;
-    renderGrid(null,null,null,dropK);await w(260);
+    renderGrid(null,null,null,dropDist(preG,grid));await w(260);
     const{grid:filled,spawned}=refill(grid,curMax);grid=filled;
-    renderGrid(null,null,spawned);await w(440);
+    renderGrid(null,null,fallDist(spawned));await w(440);
   }
   renderGrid();await w(90);
   let step=0;
@@ -284,12 +293,12 @@ async function handleClick(r,c,fromCPU){
     for(const{nv,grp}of res.info){pts+=scoreMerge(nv,grp.length,step);mergeCount++;if(nv>newBest)newBest=nv;}
     sfx.merge(step);if(step>=2&&S.combos)showPop("COMBO ×"+step,"callout");
     curMax=res.maxN;grid=res.grid;
-    renderGrid(null,wKeys);await w(380);
+    renderGrid(null,wKeys);await w(410);
     const preG=grid.map(r=>[...r]);grid=gravity(grid);
     const dropK=landed(preG,grid);focus=dropK;
-    renderGrid(null,null,null,dropK);await w(260);
+    renderGrid(null,null,null,dropDist(preG,grid));await w(260);
     const{grid:filled,spawned}=refill(grid,curMax);grid=filled;
-    renderGrid(null,null,spawned);await w(440);
+    renderGrid(null,null,fallDist(spawned));await w(440);
     renderGrid();await w(80);
   }
   if(pts>0)showPop("+"+pts.toLocaleString());
