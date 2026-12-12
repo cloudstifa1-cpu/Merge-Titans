@@ -61,6 +61,8 @@ const path = require('path');
       t('negative cards are bright', ['-1', '-2', '-3', '-4', '-5', '-6', '-7'].every(k => lum(MC[k]) > 120));
       t('9 tile clearly lighter than 5', lum(PAL[9].bg) - lum(PAL[5].bg) > 60);
       d.remove(); })();
+    // board tiles: no white edge, lit from the left (3D)
+    (() => { renderGrid(); const el = [...document.querySelectorAll('#grid > div, .grid > div, [class*=cell]')].find(d => d.style.background.includes('gradient')); t('tiles have no white edge', el && (el.style.borderStyle === 'none' || el.style.border.startsWith('none') || el.style.border === '')); t('tiles lit from the left', el && /110deg/.test(el.style.background) && /inset/.test(el.style.boxShadow) && /4px 0px 6px/.test(el.style.boxShadow)); })();
     // cards: start with 7; one card back per match, up to 7 in hand
     t('start with 7 cards', newHand().length === 7);
     t('1 match gives 1 card', earnCards([1,1,1,1,1], 1, 1).length === 6);
