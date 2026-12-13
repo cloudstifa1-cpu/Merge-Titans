@@ -22,3 +22,4 @@
 - 2026-12-12 (Raven): merges still delayed / sometimes not seen → board rebuilt as ONE canvas (`bc`, `drawBoard`, `tileImage` cache per number, `anims`, rAF loop only while moving, `boardKey` tap hit-test, `markK` CPU pick). Each animation shows at least 4 frames (`p` capped +.25/frame). Same look (calm 3D), same timings. DOM tiles/`buildCell` gone. Standard 2D canvas, no GPU flags.
 - 2026-12-12 (Raven): scoreboard like Raven's screenshots: next 2 cards outlined in a box (glows on your turn) (`handHTML`), then ◀ and cards left (no box). Card colors (`MC`) only board tile colors, never red (#FF4D6D etc.) or dark purple. No pulse on cards.
 - 2026-12-13 (Raven): merges too fast to see → `DUR` merging 650 / winner 500 (were 320/300); matched tiles slide into the winner (`mergeTo`), then fade; waits 950/800. 2 tests.
+- 2026-12-13 (Raven): 650 too slow → merging 450 / winner 350 (waits 700/600). Slide kept.

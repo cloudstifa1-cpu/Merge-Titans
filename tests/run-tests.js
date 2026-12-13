@@ -83,7 +83,7 @@ const path = require('path');
       t('card colors are board tile colors, no red', Object.values(MC).every(c => tileCols.includes(c.toUpperCase()) && !['#FF4D6D', '#FF2E2E', '#FF0000'].includes(c.toUpperCase())));
       d.remove(); })();
     // merges slow enough to see: tiles slide into the winner (Raven 2026-12-13)
-    t('merge animation long enough to see', DUR.merging >= 600 && DUR['merge-winner'] >= 450);
+    t('merge speed: visible but quick', DUR.merging >= 400 && DUR.merging <= 500 && DUR['merge-winner'] >= 300 && DUR['merge-winner'] <= 400);
     t('matched tiles slide toward the winning tile', typeof mergeTo !== 'undefined' && /mergeTo.get\(k\)/.test(drawBoard.toString()));
     // cards: start with 7; one card back per match, up to 7 in hand
     t('start with 7 cards', newHand().length === 7);
