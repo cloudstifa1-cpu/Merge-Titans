@@ -24,3 +24,4 @@
 - 2026-12-13 (Raven): merges too fast to see → `DUR` merging 650 / winner 500 (were 320/300); matched tiles slide into the winner (`mergeTo`), then fade; waits 950/800. 2 tests.
 - 2026-12-13 (Raven): 650 too slow → merging 450 / winner 350 (waits 700/600). Slide kept.
 - 2026-12-13 (Raven): merging 400 / winner 310 (waits 650/550).
+- 2026-12-13 (Raven): merging 360 / winner 280 (waits 600/500).
