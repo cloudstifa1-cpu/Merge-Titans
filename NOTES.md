@@ -25,3 +25,4 @@
 - 2026-12-13 (Raven): 650 too slow → merging 450 / winner 350 (waits 700/600). Slide kept.
 - 2026-12-13 (Raven): merging 400 / winner 310 (waits 650/550).
 - 2026-12-13 (Raven): merging 360 / winner 280 (waits 600/500).
+- 2026-12-13 (Raven): speed back to original 320 / 300 with the new slide-in merge.
