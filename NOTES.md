@@ -23,3 +23,4 @@
 - 2026-12-12 (Raven): scoreboard like Raven's screenshots: next 2 cards outlined in a box (glows on your turn) (`handHTML`), then ◀ and cards left (no box). Card colors (`MC`) only board tile colors, never red (#FF4D6D etc.) or dark purple. No pulse on cards.
 - 2026-12-13 (Raven): merges too fast to see → `DUR` merging 650 / winner 500 (were 320/300); matched tiles slide into the winner (`mergeTo`), then fade; waits 950/800. 2 tests.
 - 2026-12-13 (Raven): 650 too slow → merging 450 / winner 350 (waits 700/600). Slide kept.
+- 2026-12-13 (Raven): merging 400 / winner 310 (waits 650/550).
