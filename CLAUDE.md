@@ -13,7 +13,7 @@ Merge-number battle game: APK + browser version (Cloudflare Worker `merge-titans
 
 ## Builds
 - Before a push: `python3 .github/basic_checks.py` and `node tests/run-tests.js`.
-- GitHub Actions were blocked by a billing limit (2026-12-12). Build the APK in the chat with `android/build.sh`.
+- GitHub Actions were blocked by a billing limit (2026-12-12). Build the APK with `android/build.sh` and send it in the chat only when Raven asks for it.
 - Notes-only (.md) commits don't run Actions.
 
 ## Next
