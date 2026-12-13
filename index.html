@@ -195,7 +195,8 @@ function newHand(){return Array.from({length:gameLen},randCard);}
 // ---- Board drawn on ONE canvas, the way real games do it: each tile picture is painted once per number,
 // then every frame only moves/scales those pictures. No web-page layout work while tiles animate.
 const CELL=64,GAP=6,STEP=CELL+GAP,BW=GS*CELL+(GS-1)*GAP,PAD=10,TS=CELL+PAD*2;
-const DUR={merging:320,"merge-winner":300,falling:360,dropping:220};
+const DUR={merging:650,"merge-winner":500,falling:360,dropping:220}; // merges slow enough to see (Raven 2026-12-13)
+let mergeTo=new Map(); // merging tile -> the tile it slides into
 let bc=null,bx=null,DPR=1,tileImg={},anims=new Map(),looping=false,pressK=-1,markK=-1,doneWaiters=[];
 function rrect(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
 // 3D tile lit from the left (calm: soft glow, inner highlight left, shade right/bottom, no shine strip)
@@ -237,12 +238,12 @@ function drawBoard(){
   for(let r=0;r<GS;r++)for(let c=0;c<GS;c++)g.drawImage(empty,c*STEP-PAD,r*STEP-PAD,TS,TS);
   for(let r=0;r<GS;r++)for(let c=0;c<GS;c++){
     const k=r*GS+c,v=grid[r][c],a=anims.get(k);if(!v)continue;
-    let sc=1,dy=0,al=1;
+    let sc=1,dy=0,dx=0,al=1;
     if(a){
       if(a.start==null)a.start=now;
       a.p=Math.min(1,(now-a.start)/a.dur,a.p+.25); // never skips: every animation shows at least 4 frames
       const p=a.p;
-      if(a.type==="merging"){if(p<.5){const q=p/.5;sc=1+.15*q*q;}else{const q=(p-.5)/.5;sc=1.15*(1-q*q);}al=1-p;}
+      if(a.type==="merging"){const t=mergeTo.get(k);if(t!=null){const e=p*p*(3-2*p);dx=((t%GS)-c)*STEP*e;dy=(Math.floor(t/GS)-r)*STEP*e;}sc=p<.6?1:1-.5*((p-.6)/.4);al=p<.6?1:1-(p-.6)/.4;}
       else if(a.type==="merge-winner")sc=p<.45?1+.18*easeOut(p/.45):1.18-.18*easeOut((p-.45)/.55);
       else if(a.type==="falling"){const e=easeOut3(p);dy=-a.d*STEP*(1-e);al=Math.min(1,p*2);}
       else if(a.type==="dropping")dy=-a.d*STEP*(1-easeOut(p));
@@ -250,7 +251,7 @@ function drawBoard(){
     }
     if(k===pressK)sc*=.93;
     if(sc<=0.01||al<=0)continue;
-    const x=c*STEP+CELL/2,y=r*STEP+CELL/2+dy,w=TS*sc;
+    const x=c*STEP+CELL/2+dx,y=r*STEP+CELL/2+dy,w=TS*sc;
     g.globalAlpha=al;g.drawImage(tileImage(v),x-w/2,y-w/2,w,w);
   }
   g.globalAlpha=1;
@@ -356,13 +357,13 @@ async function handleClick(r,c,fromCPU){
   while(true){
     const res=mergeOnce(grid,curMax,step===0?pref:null,focus);if(!res)break;step++;
     const mKeys=new Set(),wKeys=new Set();
-    for(const{grp,winner}of res.info){for(const[rr,cc]of grp)mKeys.add(rr*GS+cc);wKeys.add(winner[0]*GS+winner[1]);}
+    mergeTo=new Map();for(const{grp,winner}of res.info){const wk=winner[0]*GS+winner[1];for(const[rr,cc]of grp){mKeys.add(rr*GS+cc);mergeTo.set(rr*GS+cc,wk);}wKeys.add(wk);}
     for(const k of wKeys)mKeys.delete(k);
-    renderGrid(mKeys,null);await settle(600);
+    renderGrid(mKeys,null);await settle(950);
     for(const{nv,grp}of res.info){pts+=scoreMerge(nv,grp.length,step);mergeCount++;if(nv>newBest)newBest=nv;}
     sfx.merge(step);if(step>=2&&S.combos)showPop("COMBO ×"+step,"callout");
     curMax=res.maxN;grid=res.grid;
-    renderGrid(null,wKeys);await settle(550);
+    renderGrid(null,wKeys);await settle(800);
     const preG=grid.map(r=>[...r]);grid=gravity(grid);
     const dropK=landed(preG,grid);focus=dropK;
     renderGrid(null,null,null,dropDist(preG,grid));await settle(500);
