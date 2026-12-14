@@ -26,3 +26,4 @@
 - 2026-12-13 (Raven): merging 400 / winner 310 (waits 650/550).
 - 2026-12-13 (Raven): merging 360 / winner 280 (waits 600/500).
 - 2026-12-13 (Raven): speed back to original 320 / 300 with the new slide-in merge.
+- 2026-12-14 (Raven): merging 250 / winner 235 (waits 450/420), slide kept.

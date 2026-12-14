@@ -195,7 +195,7 @@ function newHand(){return Array.from({length:gameLen},randCard);}
 // ---- Board drawn on ONE canvas, the way real games do it: each tile picture is painted once per number,
 // then every frame only moves/scales those pictures. No web-page layout work while tiles animate.
 const CELL=64,GAP=6,STEP=CELL+GAP,BW=GS*CELL+(GS-1)*GAP,PAD=10,TS=CELL+PAD*2;
-const DUR={merging:320,"merge-winner":300,falling:360,dropping:220}; // merges slow enough to see (Raven 2026-12-13)
+const DUR={merging:250,"merge-winner":235,falling:360,dropping:220}; // merges slow enough to see (Raven 2026-12-13)
 let mergeTo=new Map(); // merging tile -> the tile it slides into
 let bc=null,bx=null,DPR=1,tileImg={},anims=new Map(),looping=false,pressK=-1,markK=-1,doneWaiters=[];
 function rrect(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
@@ -359,11 +359,11 @@ async function handleClick(r,c,fromCPU){
     const mKeys=new Set(),wKeys=new Set();
     mergeTo=new Map();for(const{grp,winner}of res.info){const wk=winner[0]*GS+winner[1];for(const[rr,cc]of grp){mKeys.add(rr*GS+cc);mergeTo.set(rr*GS+cc,wk);}wKeys.add(wk);}
     for(const k of wKeys)mKeys.delete(k);
-    renderGrid(mKeys,null);await settle(550);
+    renderGrid(mKeys,null);await settle(450);
     for(const{nv,grp}of res.info){pts+=scoreMerge(nv,grp.length,step);mergeCount++;if(nv>newBest)newBest=nv;}
     sfx.merge(step);if(step>=2&&S.combos)showPop("COMBO ×"+step,"callout");
     curMax=res.maxN;grid=res.grid;
-    renderGrid(null,wKeys);await settle(500);
+    renderGrid(null,wKeys);await settle(420);
     const preG=grid.map(r=>[...r]);grid=gravity(grid);
     const dropK=landed(preG,grid);focus=dropK;
     renderGrid(null,null,null,dropDist(preG,grid));await settle(500);
