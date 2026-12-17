@@ -107,6 +107,7 @@ const path = require('path');
     const huge = draw(60, 30000);
     t('cards never go past 7', Math.max(...Object.keys(huge).map(Number)) === 7 && Object.keys(draw(200, 5000)).every(k => +k <= 7));
     t('±5 at 11, ±6 at 13, ±7 at 15', !draw(10, 5000)[5] && draw(11, 5000)[5] > 0 && !draw(12, 5000)[6] && draw(13, 5000)[6] > 0 && !draw(14, 5000)[7] && draw(15, 5000)[7] > 0);
+    t('big cards (±4-±7) at least 60% as common as ±1/±2 once unlocked', [9,11,13,15,20].every(m => { const w = cardWeights(m), f = 0.6*Math.max(w[0],w[1]); return w.slice(3).every(x => x === 0 || x >= f - 1e-9); }) && cardWeights(8)[3] === 0);
     t('every card size has a color', [1,2,3,4,5,6,7].every(k => MC['+' + k] && MC['-' + k]));
     // Expert, HIGHEST TILE mode: chases the tile it must beat (2026-12-17)
     {

@@ -28,3 +28,4 @@
 - 2026-12-13 (Raven): speed back to original 320 / 300 with the new slide-in merge.
 - 2026-12-14 (Raven): merging 250 / winner 235 (waits 450/420), slide kept.
 - 2026-12-17 (Raven): checked Expert. Cards are fair: same `randCard` odds for both, and a 400-game sim shows the same best-combo chances each turn (1.66 vs 1.67 steps). Expert's big combos come from testing all 25 taps every turn. Highest-tile mode: Expert used to ignore both best tiles and chase points. Now `evalMove` with ctx (Expert only) puts beating the player's best tile first, then a new personal best, and checks the player's likely reply so it doesn't hand them a bigger tile. Sim: new Expert beats old Expert 124–59 (117 ties) in tile mode. Score mode unchanged. Index added to CLAUDE.md.
+- 2026-12-17 (Raven): big cards: once ±4..±7 unlock, each is at least 60% as common as the bigger of ±1/±2 (floor in `cardWeights`). ±3 unchanged.

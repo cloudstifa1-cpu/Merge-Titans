@@ -140,6 +140,8 @@ if(!ST.v29){ST.expert=ST.hard;ST.hard=[0,0];ST.v29=true;save('mg_stats',ST);}
 function cardWeights(mx){
   const st=Math.max(0,(mx||START_MAX)-START_MAX),w=[Math.max(12,45-4*st),43,Math.min(25,12+2*st)];
   for(let k=4;k<=START_MAX;k++){const on=2*(k-3);w.push(st>=on?Math.min(29-4*(k-4),6-(k-4)+3*(st-on)):0);} // sizes 4..7
+  // Raven 2026-12-17: once ±4..±7 unlock, each shows up at least 60% as often as the ±1/±2 cards
+  const fl=0.6*Math.max(w[0],w[1]);for(let i=3;i<w.length;i++)if(w[i]>0)w[i]=Math.max(w[i],fl);
   return w;
 }
 function randCard(mx){
