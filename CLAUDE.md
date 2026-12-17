@@ -3,6 +3,14 @@
 Raven works by voice from an Android phone and doesn't write code. Claude writes, tests, pushes.
 Merge-number battle game: APK + browser version (Cloudflare Worker `merge-titans`, redeploys on every push to `main`). 1 player vs computer or 2 players on one phone.
 
+## Index (read only the part you need)
+- #rules → this file (always read; keep it short)
+- #cards → `index.html`: grep `cardWeights`, `randCard`, `earnCards`
+- #cpu → `index.html`: grep `simMove`, `evalMove`, `cpuMove`
+- #board → `index.html`: grep `drawBoard`, `mergeOnce`, `refill`
+- #tests → `tests/run-tests.js` (Playwright; set PW_CHROME to a local Chrome if needed)
+- #hist → `NOTES.md`: grep by date or word, never read whole
+
 ## Rules
 - Add features, never remove existing ones (unless Raven says so). Every feature gets tests.
 - Edit only what needs changing; don't read whole files. History is in `NOTES.md`: grep it, don't read it whole.

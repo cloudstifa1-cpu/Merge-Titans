@@ -2,7 +2,7 @@
 const { chromium } = require('playwright');
 const path = require('path');
 (async () => {
-  const b = await chromium.launch(); const pg = await b.newPage({ viewport: { width: 360, height: 720 } });
+  const b = await chromium.launch(process.env.PW_CHROME?{executablePath:process.env.PW_CHROME}:{}); const pg = await b.newPage({ viewport: { width: 360, height: 720 } });
   const errs = []; pg.on('pageerror', e => errs.push(e.message));
   await pg.goto('file://' + path.join(__dirname, '..', 'index.html')); await pg.waitForTimeout(500);
   const results = await pg.evaluate(() => {
@@ -108,6 +108,19 @@ const path = require('path');
     t('cards never go past 7', Math.max(...Object.keys(huge).map(Number)) === 7 && Object.keys(draw(200, 5000)).every(k => +k <= 7));
     t('±5 at 11, ±6 at 13, ±7 at 15', !draw(10, 5000)[5] && draw(11, 5000)[5] > 0 && !draw(12, 5000)[6] && draw(13, 5000)[6] > 0 && !draw(14, 5000)[7] && draw(15, 5000)[7] > 0);
     t('every card size has a color', [1,2,3,4,5,6,7].every(k => MC['+' + k] && MC['-' + k]));
+    // Expert, HIGHEST TILE mode: chases the tile it must beat (2026-12-17)
+    {
+      const keep = S.winBy; S.winBy = 'score';
+      const b = [[1,2,1,2,1],[2,1,2,1,2],[4,4,3,1,2],[1,2,1,2,1],[2,1,2,1,2]];
+      const sm = simMove(b,2,2,1,7);
+      t('score mode: computer scoring unchanged', evalMove(b,2,2,1,7) === sm.pts + sm.n*25 + sm.best*15 && evalMove(b,2,2,1,7,{mine:0,opp:9,look:true}) === evalMove(b,2,2,1,7));
+      S.winBy = 'tile';
+      // 6 6 _ next to a 5: +1 on the 5 makes a 7 (beats the player's 6); a 2 merge elsewhere doesn't
+      const g = [[1,3,1,3,6],[3,1,3,1,6],[2,2,1,3,5],[3,1,3,1,3],[1,3,1,3,1]];
+      const ctx = {mine:4, opp:6, look:true};
+      t('expert tile mode: picks the move that beats the player\'s best tile', evalMove(g,2,4,1,7,ctx) > evalMove(g,2,2,2,7,ctx) && simMove(g,2,4,1,7).best === 7);
+      S.winBy = keep;
+    }
     S.power = true;
     return out;
   });
