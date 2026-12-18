@@ -186,6 +186,38 @@ const path = require('path');
     return res;
   });
   results.push(['a full arena match against each of the 8 rivals finishes (' + arenaFin.join(',') + ')', arenaFin.length === 8 && arenaFin.every(x => x)]);
+  // Arena Phase 2: rival tile styles + YOUR TILES / THEIR TILES spin
+  const p2 = await pg.evaluate(async () => {
+    const out = []; const t = (n, ok) => out.push([n, !!ok]);
+    let th = 0; for (let k = 0; k < 1000; k++) if (rollTiles() === 'theirs') th++;
+    t('tile roll is about 50/50 over 1000 tries (' + th + ')', th > 430 && th < 570);
+    t('every rival has a tile style', RIVALS.every(R => TSTYLE[R.tiles]));
+    let draws = true, cont = true, minC = 99;
+    for (const st of Object.keys(TSTYLE)) for (let v = 1; v <= 20; v++) {
+      const cv = tileImage(v, st); if (!cv || !cv.width) { draws = false; continue; }
+      const c = contrast(NUMCOL, styleFill(st, v)); minC = Math.min(minC, c); if (c < 7) cont = false;
+      const d = cv.getContext('2d').getImageData(Math.round((PAD + TSTYLE[st].rim + 6) * DPR), Math.round((PAD + CELL / 2) * DPR), 1, 1).data;
+      const hx = '#' + [d[0], d[1], d[2]].map(x => x.toString(16).padStart(2, '0')).join('');
+      if (d[3] < 200) draws = false; if (contrast(NUMCOL, hx) < 7) cont = false;
+    }
+    t('every style draws every number 1 to 20', draws);
+    t('numbers pass the 7:1 contrast check on every style (lowest ' + minC.toFixed(1) + ')', cont);
+    t('numbers are bright cream, never red', NUMCOL === '#FFF6E0');
+    t('styled tiles differ from your tiles', tileImage(5, 'tide').toDataURL() !== tileImage(5, null).toDataURL());
+    // spin sets the board to the rival's tiles or yours
+    AR.open = 8; const real = rollTiles;
+    rollTiles = () => 'theirs'; startArena(7); await new Promise(r => setTimeout(r, 50));
+    t('THEIR TILES: board uses Red Tide\'s tiles, label shows it', bStyle === 'tide' && /RED TIDE'S TILES/.test(document.getElementById('hint').innerText) && !busy);
+    saveState(); startGame(1, true); t('other modes use your tiles', bStyle === null); continueGame();
+    t('continue keeps the rolled tiles', bStyle === 'tide');
+    rollTiles = () => 'yours'; startArena(7); await new Promise(r => setTimeout(r, 50));
+    t('YOUR TILES: board uses your tiles', bStyle === null && !busy);
+    rollTiles = real;
+    showArena(); t('arena cards show each unlocked rival\'s tiles', document.querySelectorAll('#arena .tprev').length === 8);
+    localStorage.removeItem('mt_arena'); AR = { open: 1, rec: [], champ: false }; clearState();
+    return out;
+  });
+  results.push(...p2);
   // web app files (Cloudflare)
   { const fs = require('fs'), R = p => path.join(__dirname, '..', p);
     const m = JSON.parse(fs.readFileSync(R('manifest.json'), 'utf8'));

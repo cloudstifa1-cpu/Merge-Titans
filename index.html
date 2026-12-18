@@ -83,6 +83,10 @@
     .rival .pic{width:56px;height:56px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px;color:#0a0a14;object-fit:cover;border:2px solid #fff;}
     .rival.locked .pic{background:#2a2a3a;color:#fff;}
     .rival .rn{font-size:13px;font-weight:900;color:#fff;}.rival .rl{font-size:10px;color:#fff;margin-top:4px;line-height:1.5;}
+    .roll{position:fixed;top:45%;left:50%;transform:translate(-50%,-50%);padding:14px 22px;border-radius:14px;background:rgba(3,3,10,.94);border:3px solid #FFD23F;color:#fff;font-family:'Orbitron',monospace;font-size:22px;font-weight:900;letter-spacing:.08em;text-align:center;z-index:900;pointer-events:none;white-space:nowrap;}
+    .roll .rs{font-size:11px;font-weight:700;margin-top:6px;letter-spacing:.12em;}
+    .rival .tprev{width:40px;height:40px;flex:none;margin-left:auto;}
+    .tnote{font-size:10px;color:#FFD23F;letter-spacing:.14em;margin-bottom:4px;font-weight:700;}
     .arena-note{font-size:11px;color:#fff;text-align:center;line-height:1.6;}
     .big.p2{background:#FF3CAC22;border-color:#FF3CAC;box-shadow:0 0 14px #FF3CAC66;}
     .big .sub{font-size:11px;color:#fff;margin-top:6px;}
@@ -141,14 +145,30 @@ const DEF={winBy:'score',combos:true,length:7,threes:true,power:true,diff:'mediu
 let S=load('mg_settings',DEF);S.length=7;S.buzz=false; // only the one game: 7 starting cards; no vibration (Raven, 2026-12-06/07)
 // Arena: 8 named rivals, easiest to hardest (ARENA.md). diff = computer level, slop = chance of a lesser move (hard), style = personality.
 const RIVALS=[
- {name:'PIP EMBER',lvl:'MEDIUM',diff:'medium',style:'grab',sp:'SHIFT',col:'#FFD23F'},
- {name:'MOSSBACK',lvl:'MEDIUM',diff:'medium',style:'steady',sp:'REROLL',col:'#3BFF73'},
- {name:'GLASS WIDOW',lvl:'MEDIUM+',diff:'hard',slop:.45,style:'block',sp:'BLOCK',col:'#B3FFF0'},
- {name:'BRASS JACK',lvl:'HARD',diff:'hard',slop:.25,style:'combo',sp:'DOUBLE',col:'#FF6B35'},
- {name:'HOLLOW SAINT',lvl:'HARD',diff:'hard',slop:.25,style:'careful',sp:'UNDO',col:'#E8E8F0'},
- {name:'MIREFANG',lvl:'HARD+',diff:'hard',slop:.1,style:'hunter',sp:'SWAP',col:'#00D4FF'},
- {name:'IRON SABLE',lvl:'EXPERT',diff:'expert',style:'all',sp:'WILD',col:'#C8D0DC'},
- {name:'RED TIDE',lvl:'EXPERT · CHAMPION',diff:'expert',style:'hunterblock',sp:'TIDE',col:'#FFB38A',img:'art/arena/red-tide-portrait.jpg'}];
+ {name:'PIP EMBER',tiles:'ember',lvl:'MEDIUM',diff:'medium',style:'grab',sp:'SHIFT',col:'#FFD23F'},
+ {name:'MOSSBACK',tiles:'moss',lvl:'MEDIUM',diff:'medium',style:'steady',sp:'REROLL',col:'#3BFF73'},
+ {name:'GLASS WIDOW',tiles:'glass',lvl:'MEDIUM+',diff:'hard',slop:.45,style:'block',sp:'BLOCK',col:'#B3FFF0'},
+ {name:'BRASS JACK',tiles:'brass',lvl:'HARD',diff:'hard',slop:.25,style:'combo',sp:'DOUBLE',col:'#FF6B35'},
+ {name:'HOLLOW SAINT',tiles:'saint',lvl:'HARD',diff:'hard',slop:.25,style:'careful',sp:'UNDO',col:'#E8E8F0'},
+ {name:'MIREFANG',tiles:'mire',lvl:'HARD+',diff:'hard',slop:.1,style:'hunter',sp:'SWAP',col:'#00D4FF'},
+ {name:'IRON SABLE',tiles:'iron',lvl:'EXPERT',diff:'expert',style:'all',sp:'WILD',col:'#C8D0DC'},
+ {name:'RED TIDE',tiles:'tide',lvl:'EXPERT · CHAMPION',diff:'expert',style:'hunterblock',sp:'TIDE',col:'#FFB38A',img:'art/arena/red-tide-portrait.jpg'}];
+// Rival tile styles (Phase 2). Dark plate tinted with the number's board color, rim in that color, numbers always bright cream with a dark outline.
+const TSTYLE={
+ ember:{base:'#1f1712',mix:.22,r:16,rim:4,motif:'ember'},
+ moss:{base:'#10201a',mix:.22,r:8,rim:3,motif:'stone'},
+ glass:{base:'#0e1a22',mix:.22,r:4,rim:2,motif:'glass'},
+ brass:{base:'#1e1810',mix:.2,r:6,rim:3,trim:'#C9A14A',motif:'rivets'},
+ saint:{base:'#16181c',mix:.2,r:18,rim:3,trim:'#E8E8F0',motif:'halo'},
+ mire:{base:'#0f1c1c',mix:.22,r:10,rim:4,motif:'fang'},
+ iron:{base:'#15171a',mix:.2,r:3,rim:4,trim:'#9AA3AD',motif:'rivets'},
+ tide:{base:'#36101a',mix:.14,r:4,rim:3,trim:'#B08A6A',motif:'candle',font:"Georgia,'Times New Roman',serif"}};
+const NUMCOL='#FFF6E0';
+function hexRGB(h){const n=parseInt(h.slice(1),16);return[n>>16&255,n>>8&255,n&255];}
+function styleFill(st,v){const S0=TSTYLE[st],a=hexRGB(S0.base),b=hexRGB(gp(v).bg);return'#'+a.map((x,i)=>Math.round(x*(1-S0.mix)+b[i]*S0.mix).toString(16).padStart(2,'0')).join('');}
+function lum(h){return hexRGB(h).map(x=>{x/=255;return x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4);}).reduce((s,x,i)=>s+x*[.2126,.7152,.0722][i],0);}
+function contrast(a,b){const x=lum(a),y=lum(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05);}
+function rollTiles(){return Math.random()<.5?'yours':'theirs';}
 let AR=load('mt_arena',{open:1,rec:[],champ:false});
 let ST=load('mg_stats',{best1p:0,easy:[0,0],medium:[0,0],hard:[0,0],expert:[0,0]});
 // v2.9: old Hard became Expert, so its win/loss record moves there
@@ -211,7 +231,7 @@ function hasZero(g){return g.some(row=>row.includes(0));}
 // Score: new number × tiles × 10; groups of 4+ get +50% per extra tile; combo chain step multiplies
 function scoreMerge(nv,sz,step){let s=nv*sz*10;if(sz>3)s=Math.round(s*(1+0.5*(sz-3)));return S.combos?s*step:s;}
 
-let grid=makeGrid(),maxN=START_MAX,turn=0,busy=false,gameOver=false,mode=2,players=[],undoSnap=null,undoUsed=false,gen=0,gameDiff='medium',gameLen=9,arenaI=0;
+let grid=makeGrid(),maxN=START_MAX,turn=0,busy=false,gameOver=false,mode=2,players=[],undoSnap=null,undoUsed=false,gen=0,gameDiff='medium',gameLen=9,arenaI=0,bStyle=null;
 function isCPU(){return mode!==2&&turn%2===1&&!gameOver;}
 function newHand(){return Array.from({length:gameLen},randCard);}
 
@@ -223,10 +243,10 @@ let mergeTo=new Map(); // merging tile -> the tile it slides into
 let bc=null,bx=null,DPR=1,tileImg={},anims=new Map(),looping=false,pressK=-1,markK=-1,doneWaiters=[];
 function rrect(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
 // 3D tile lit from the left (calm: soft glow, inner highlight left, shade right/bottom, no shine strip)
-function tileImage(v){
-  if(tileImg[v])return tileImg[v];
+function tileImage(v,st=bStyle){
+  const key=(st||'')+'|'+v;if(tileImg[key])return tileImg[key];if(st&&v)return tileImg[key]=styledTile(v,st);
   const cv=document.createElement("canvas");cv.width=cv.height=Math.round(TS*DPR);const g=cv.getContext("2d");g.scale(DPR,DPR);
-  if(!v){rrect(g,PAD+.5,PAD+.5,CELL-1,CELL-1,12);g.fillStyle="rgba(255,255,255,.03)";g.fill();g.strokeStyle="rgba(255,255,255,.05)";g.stroke();return tileImg[v]=cv;}
+  if(!v){rrect(g,PAD+.5,PAD+.5,CELL-1,CELL-1,12);g.fillStyle="rgba(255,255,255,.03)";g.fill();g.strokeStyle="rgba(255,255,255,.05)";g.stroke();return tileImg[key]=cv;}
   const pal=gp(v);
   g.save();g.shadowColor=pal.glow+"44";g.shadowBlur=8;rrect(g,PAD,PAD,CELL,CELL,12);g.fillStyle=pal.bg;g.fill();g.restore();
   g.save();rrect(g,PAD,PAD,CELL,CELL,12);g.clip();
@@ -238,7 +258,29 @@ function tileImage(v){
   gr=g.createLinearGradient(0,PAD+CELL,0,PAD+CELL-8);gr.addColorStop(0,"rgba(0,0,0,.3)");gr.addColorStop(1,"rgba(0,0,0,0)");g.fillStyle=gr;g.fillRect(PAD,PAD+CELL-8,CELL,8);
   g.restore();
   g.fillStyle=pal.text;g.font=`900 ${v>=10?18:22}px Orbitron,'Courier New',monospace`;g.textAlign="center";g.textBaseline="middle";g.fillText(String(v),PAD+CELL/2,PAD+CELL/2+1);
-  return tileImg[v]=cv;
+  return tileImg[key]=cv;
+}
+function styledTile(v,st){
+  const T=TSTYLE[st],acc=gp(v).bg,cv=document.createElement("canvas");cv.width=cv.height=Math.round(TS*DPR);const g=cv.getContext("2d");g.scale(DPR,DPR);
+  const x=PAD,y=PAD,w=CELL,R=T.r;
+  g.save();g.shadowColor="rgba(0,0,0,.5)";g.shadowBlur=6;g.shadowOffsetY=2;rrect(g,x,y,w,w,R);g.fillStyle=styleFill(st,v);g.fill();g.restore();
+  g.save();rrect(g,x,y,w,w,R);g.clip();
+  let gr=g.createLinearGradient(0,y,0,y+w);gr.addColorStop(0,"rgba(255,255,255,.06)");gr.addColorStop(1,"rgba(0,0,0,.25)");g.fillStyle=gr;g.fillRect(x,y,w,w);
+  if(T.motif==='candle'){gr=g.createRadialGradient(x+11,y+14,1,x+11,y+14,26);gr.addColorStop(0,"rgba(255,190,110,.22)");gr.addColorStop(1,"rgba(255,190,110,0)");g.fillStyle=gr;g.fillRect(x,y,w,w);
+    g.fillStyle="#E8D9C0";g.fillRect(x+9,y+16,4,10);g.fillStyle="#FFD27A";g.beginPath();g.ellipse(x+11,y+12,2,4,0,0,Math.PI*2);g.fill();}
+  if(T.motif==='ember'){g.fillStyle="#FFB347";for(const[a,b]of[[.2,.82],[.78,.8],[.5,.88]]){g.beginPath();g.arc(x+w*a,y+w*b,1.6,0,Math.PI*2);g.fill();}}
+  if(T.motif==='stone'){g.fillStyle="rgba(255,255,255,.18)";for(const[a,b]of[[.18,.2],[.82,.22],[.2,.8],[.8,.82]]){g.beginPath();g.arc(x+w*a,y+w*b,2.2,0,Math.PI*2);g.fill();}}
+  if(T.motif==='glass'){g.strokeStyle="rgba(255,255,255,.22)";g.lineWidth=3;g.beginPath();g.moveTo(x+6,y+w*.45);g.lineTo(x+w*.45,y+6);g.stroke();}
+  if(T.motif==='rivets'){g.fillStyle=T.trim;for(const[a,b]of[[8,8],[w-8,8],[8,w-8],[w-8,w-8]]){g.beginPath();g.arc(x+a,y+b,2.4,0,Math.PI*2);g.fill();}}
+  if(T.motif==='halo'){g.strokeStyle=T.trim;g.lineWidth=2;g.beginPath();g.ellipse(x+w/2,y+9,13,3.5,0,0,Math.PI*2);g.stroke();}
+  if(T.motif==='fang'){g.fillStyle="#E8E8F0";for(const a of[.38,.62]){g.beginPath();g.moveTo(x+w*a-4,y);g.lineTo(x+w*a+4,y);g.lineTo(x+w*a,y+9);g.closePath();g.fill();}}
+  g.restore();
+  rrect(g,x+T.rim/2,y+T.rim/2,w-T.rim,w-T.rim,Math.max(1,R-T.rim/2));g.lineWidth=T.rim;g.strokeStyle=acc;g.stroke();
+  if(T.trim&&T.motif!=='halo'){const i=T.rim+3;rrect(g,x+i,y+i,w-2*i,w-2*i,Math.max(1,R-i));g.lineWidth=1.2;g.strokeStyle=T.trim;g.stroke();}
+  if(st==='tide'){g.strokeStyle=T.trim;g.lineWidth=1.2;for(const[a,b,sx,sy]of[[x+w-9,y+w-9,-1,-1],[x+9,y+w-9,1,-1],[x+w-9,y+9,-1,1]]){g.beginPath();g.arc(a+sx*3,b+sy*3,3,0,Math.PI*1.5);g.stroke();}}
+  const fs=v>=10?(T.font?22:18):(T.font?28:22);g.font=`900 ${fs}px ${T.font||"Orbitron,'Courier New',monospace"}`;g.textAlign="center";g.textBaseline="middle";
+  g.lineJoin="round";g.lineWidth=4;g.strokeStyle="#0a0608";g.strokeText(String(v),x+w/2,y+w/2+1);g.fillStyle=NUMCOL;g.fillText(String(v),x+w/2,y+w/2+1);
+  return cv;
 }
 // which tile is under a screen point (-1 = none)
 function boardKey(cx,cy){if(!bc)return -1;const b=bc.getBoundingClientRect(),x=(cx-b.left)*BW/b.width,y=(cy-b.top)*BW/b.height,c=Math.floor(x/STEP),r=Math.floor(y/STEP);if(c<0||r<0||c>=GS||r>=GS||x-c*STEP>CELL||y-r*STEP>CELL)return -1;return r*GS+c;}
@@ -327,7 +369,7 @@ function renderHint(){
   }else{
     const m=p.tiles[0],l=m!=null?cl(m):"",mc=MC[l]||"#fff";
     const canUndo=mode!==2&&undoSnap&&!undoUsed&&!isCPU();
-    el.innerHTML=(p.tiles.length?`${isCPU()?"computer is thinking… ":"tap a tile to play "}<span class="modval" style="color:${mc};text-shadow:0 0 8px ${mc}">${l}</span>`:"no cards")+`<br/>${canUndo?'<button class="restart-btn undo" onclick="undo()">undo</button> ':''}<button class="restart-btn" onclick="showMenu()">menu</button>`;
+    el.innerHTML=(mode===3?`<div class="tnote">${bStyle?RIVALS[arenaI].name+"'S TILES":"YOUR TILES"}</div>`:"")+(p.tiles.length?`${isCPU()?"computer is thinking… ":"tap a tile to play "}<span class="modval" style="color:${mc};text-shadow:0 0 8px ${mc}">${l}</span>`:"no cards")+`<br/>${canUndo?'<button class="restart-btn undo" onclick="undo()">undo</button> ':''}<button class="restart-btn" onclick="showMenu()">menu</button>`;
   }
   document.getElementById("maxlabel").textContent="MAX "+maxN;
 }
@@ -407,12 +449,12 @@ async function handleClick(r,c,fromCPU){
   if(isCPU())cpuMove();
 }
 // Saved game: written after every finished move, so leaving (or closing the app) never loses your game
-function saveState(){try{localStorage.setItem('mt_game',JSON.stringify({mode,grid,maxN,turn,players,undoSnap,undoUsed,gameDiff,gameLen,arenaI}));}catch(e){}}
+function saveState(){try{localStorage.setItem('mt_game',JSON.stringify({mode,grid,maxN,turn,players,undoSnap,undoUsed,gameDiff,gameLen,arenaI,bStyle}));}catch(e){}}
 function loadState(){try{return JSON.parse(localStorage.getItem('mt_game'));}catch(e){return null;}}
 function clearState(){try{localStorage.removeItem('mt_game');}catch(e){}}
 function continueGame(){
   const g=loadState();if(!g)return showMenu();
-  ({mode,grid,maxN,turn,players,undoSnap,undoUsed,gameDiff,gameLen}=g);arenaI=g.arenaI||0;
+  ({mode,grid,maxN,turn,players,undoSnap,undoUsed,gameDiff,gameLen}=g);arenaI=g.arenaI||0;bStyle=g.bStyle||null;
   players.forEach(p=>p.tiles=p.tiles.map(t=>t==='bomb'?'x2':t));
   gameOver=false;busy=false;gen++;
   hideAll();renderPlayers();renderGrid();renderHint();
@@ -501,7 +543,7 @@ if(isWeb()&&'serviceWorker' in navigator)window.addEventListener('load',()=>navi
 function hideAll(){for(const id of["menu","how","settings","arena"])document.getElementById(id).hidden=true;}
 function chip(k,v,label){return`<button class="chip${S[k]===v?" on":""}" data-k="${k}" data-v='${JSON.stringify(v)}'>${label}</button>`;}
 function showMenu(){
-  gen++;busy=false;hideAll();document.querySelectorAll(".score-pop,.callout").forEach(e=>e.remove());const d=S.diff,rec=ST[d]||[0,0],el=document.getElementById("menu");el.hidden=false;
+  gen++;busy=false;hideAll();document.querySelectorAll(".score-pop,.callout,.roll").forEach(e=>e.remove());const d=S.diff,rec=ST[d]||[0,0],el=document.getElementById("menu");el.hidden=false;
   const sv=loadState(),svTxt=sv?(sv.mode===3?"ARENA vs "+(RIVALS[sv.arenaI||0]||RIVALS[0]).name:sv.mode===1?"YOU vs COMPUTER ("+sv.gameDiff.toUpperCase()+")":"2 PLAYERS")+" · "+sv.players.map(p=>p.score.toLocaleString()).join(" – "):"";
   el.innerHTML=`<h2>MERGE TITANS</h2>
   ${sv?`<button class="big cont" onclick="continueGame()">CONTINUE<div class="sub">${svTxt}</div></button><button class="small" onclick="restartGame()">RESTART THIS GAME</button><div class="sub newnote">or start a new game:</div>`:""}
@@ -518,9 +560,10 @@ function showArena(){
   hideAll();const el=document.getElementById("arena");el.hidden=false;
   el.innerHTML=`<h2>ARENA</h2><div class="arena-note">Beat each rival to unlock the next.<br/>Win by ${S.winBy==='score'?'score':'highest tile'} (change it in Settings).</div><div class="rivals">`+RIVALS.map((R,i)=>{
     const locked=i>=AR.open,rec=AR.rec[i]||[0,0],next=i===AR.open-1&&!AR.champ;
-    return`<button class="rival${locked?" locked":""}${next?" next":""}" ${locked?"disabled":`onclick="startArena(${i})"`}>${rivalPic(R,locked)}<div><div class="rn">${i+1}. ${R.name}</div><div class="rl">${R.lvl}<br/>${locked?"LOCKED":"WINS "+rec[0]+" · LOSSES "+rec[1]}</div></div></button>`;}).join("")+
+    return`<button class="rival${locked?" locked":""}${next?" next":""}" ${locked?"disabled":`onclick="startArena(${i})"`}>${rivalPic(R,locked)}<div><div class="rn">${i+1}. ${R.name}</div><div class="rl">${R.lvl}<br/>${locked?"LOCKED":"WINS "+rec[0]+" · LOSSES "+rec[1]}</div></div>${locked?"":`<img class="tprev" alt="" src="${tilePrev(R.tiles)}">`}</button>`;}).join("")+
   `</div><button class="small" onclick="showMenu()">BACK</button>`;
 }
+function tilePrev(st){try{return tileImage(7,st).toDataURL();}catch(e){return;}}
 function startArena(i){if(i<0||i>=AR.open||i>=RIVALS.length)return;arenaI=i;startGame(3);}
 function arenaEnd(w){
   const nx=arenaI+1,won=w==="YOU";
@@ -548,7 +591,7 @@ function showHow(){
   <p><b>Cards:</b> they start at +1 to +3 and −1 to −3. As the board's numbers climb, ±1 cards get rarer, ±3 get more common, and bigger cards start showing up: ±4 once a 9 is made, ±5 at 11, ±6 at 13, ±7 at 15. Cards never go past 7, the highest starting number.</p><p><b>4.</b> Every merge earns you a new card. When one player runs out of cards, the other keeps going only until they pass that player's score; then the game ends. If they run out first, the player who ran out wins. No game runs longer than 3 times its starting cards.</p>
   <p><b>5.</b> Bigger groups and higher numbers score more. Most points wins (switch to highest tile in Settings).</p>
   <p><b style="color:#FFD23F">POWER CARDS:</b> <b style="color:#E040FB">×2</b> doubles a tile.</p>
-  <p><b style="color:#FFD23F">UNDO:</b> In games against the computer you get one undo per game.</p><p><b style="color:#FFD23F">ARENA:</b> Climb a ladder of 8 rivals, from Medium up to the champion, Red Tide. Beat one to unlock the next. You can rematch any rival you've unlocked.</p></div>
+  <p><b style="color:#FFD23F">UNDO:</b> In games against the computer you get one undo per game.</p><p><b style="color:#FFD23F">ARENA:</b> Climb a ladder of 8 rivals, from Medium up to the champion, Red Tide. Beat one to unlock the next. Each match starts with a spin: the board uses YOUR TILES or THEIR TILES. You can rematch any rival you've unlocked.</p></div>
   <button class="small" onclick="showMenu()">BACK</button>`;
 }
 document.addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;S[b.dataset.k]=JSON.parse(b.dataset.v);save('mg_settings',S);sfx.tap();if(!document.getElementById("settings").hidden)showSettings();else showMenu();});
@@ -556,8 +599,22 @@ function startGame(m,noSave){
   mode=m;gameLen=S.length;gameDiff=m===3?RIVALS[arenaI].diff:S.diff;grid=makeGrid();maxN=START_MAX;turn=0;busy=false;gameOver=false;undoSnap=null;undoUsed=false;gen++;
   const n=m===3?["YOU",RIVALS[arenaI].name]:m===1?["YOU","CPU"]:["P1","P2"];
   players=n.map(name=>({name,score:0,tiles:newHand(),bestTile:0}));
+  bStyle=null;
   if(!noSave)saveState();
   hideAll();renderPlayers();renderGrid();renderHint();
+  if(m===3)tileSpin();
+}
+// Arena: short spin decides whose tiles the board uses (50/50)
+async function tileSpin(){
+  const my=gen,res=rollTiles(),el=document.createElement("div");el.className="roll";document.body.appendChild(el);busy=true;
+  try{
+    for(let i=0;i<12;i++){if(my!==gen)throw 0;el.innerHTML=(i%2?"THEIR TILES":"YOUR TILES")+'<div class="rs">ROLLING…</div>';await sleep(90+i*12);}
+    if(my!==gen)throw 0;
+    bStyle=res==='theirs'?RIVALS[arenaI].tiles:null;
+    el.innerHTML=(res==='theirs'?"THEIR TILES":"YOUR TILES")+`<div class="rs">${res==='theirs'?RIVALS[arenaI].name+"'S BOARD":"YOUR BOARD"}</div>`;
+    sfx.tap();saveState();renderGrid();renderHint();await sleep(1000);
+  }catch(e){}
+  el.remove();if(my===gen)busy=false;
 }
 startGame(2,true);showMenu();
 </script>

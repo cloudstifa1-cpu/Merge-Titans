@@ -10,7 +10,7 @@ Arena is a third mode next to 1 PLAYER and 2 PLAYERS. You climb a ladder of 8 na
 - The match uses the same rules and win setting (score or highest tile) as 1 PLAYER.
 - Tests: ladder unlocks in order, progress saves and loads, every rival makes legal moves, a full match against each rival finishes.
 
-## Phase 2: Tile styles and the board roll
+## Phase 2: Tile styles and the board roll (DONE 2026-12-18)
 - Each rival has a tile style, drawn on the canvas. Numbers are always bright cream/white with a dark outline (no dim or red numbers).
 - At the start of each match a short spin decides the board tiles: **YOUR TILES** or **THEIR TILES** (50/50).
 - Red Tide's style: dark maroon plates, carved border, candle glow, based on `art/arena/red-tide-tiles-ref.jpg`.
