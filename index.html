@@ -87,6 +87,11 @@
     .roll .rs{font-size:11px;font-weight:700;margin-top:6px;letter-spacing:.12em;}
     .rival .tprev{width:40px;height:40px;flex:none;margin-left:auto;}
     .tnote{font-size:10px;color:#FFD23F;letter-spacing:.14em;margin-bottom:4px;font-weight:700;}
+    .spb{font-size:10px;color:#FFD23F;letter-spacing:.1em;margin-top:4px;font-weight:700;}
+    .sp-btn{border-color:#FFD23F!important;color:#FFD23F!important;}
+    .sppick{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:min(340px,100%);}
+    .sppick .chip{min-width:96px;}
+    .spdesc{font-size:11px;color:#fff;text-align:center;line-height:1.6;max-width:320px;}
     .arena-note{font-size:11px;color:#fff;text-align:center;line-height:1.6;}
     .big.p2{background:#FF3CAC22;border-color:#FF3CAC;box-shadow:0 0 14px #FF3CAC66;}
     .big .sub{font-size:11px;color:#fff;margin-top:6px;}
@@ -168,8 +173,14 @@ function hexRGB(h){const n=parseInt(h.slice(1),16);return[n>>16&255,n>>8&255,n&2
 function styleFill(st,v){const S0=TSTYLE[st],a=hexRGB(S0.base),b=hexRGB(gp(v).bg);return'#'+a.map((x,i)=>Math.round(x*(1-S0.mix)+b[i]*S0.mix).toString(16).padStart(2,'0')).join('');}
 function lum(h){return hexRGB(h).map(x=>{x/=255;return x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4);}).reduce((s,x,i)=>s+x*[.2126,.7152,.0722][i],0);}
 function contrast(a,b){const x=lum(a),y=lum(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05);}
+// Special tiles (Phase 3): each player brings one and can use it once per Arena match.
+const SPECIALS={UNDO:'Take back your last move',REROLL:'Swap your next card for a new one',SHIFT:'Add +1 to any tile without using a card',BLOCK:'Lock one tile so the rival can\'t tap it next turn',DOUBLE:'Your next move scores ×2',SWAP:'Swap two tiles that touch',WILD:'Play a card of any size from −3 to +3',TIDE:'Every tile in one row goes up +1'};
+function spUnlocked(){const l=['UNDO'];RIVALS.forEach((R,i)=>{if((AR.rec[i]||[0])[0]>0&&!l.includes(R.sp))l.push(R.sp);});return l;}
+function tideRow(g0,r){const g=g0.map(x=>[...x]);for(let c=0;c<GS;c++)if(g[r][c])g[r][c]++;return g;}
+function swapCells(g0,a,b){const g=g0.map(x=>[...x]),ar=Math.floor(a/GS),ac=a%GS,br=Math.floor(b/GS),bc2=b%GS;[g[ar][ac],g[br][bc2]]=[g[br][bc2],g[ar][ac]];return g;}
+function touching(a,b){const ar=Math.floor(a/GS),ac=a%GS,br=Math.floor(b/GS),bc2=b%GS;return Math.abs(ar-br)+Math.abs(ac-bc2)===1;}
 function rollTiles(){return Math.random()<.5?'yours':'theirs';}
-let AR=load('mt_arena',{open:1,rec:[],champ:false});
+let AR=load('mt_arena',{open:1,rec:[],champ:false,last:'UNDO'});
 let ST=load('mg_stats',{best1p:0,easy:[0,0],medium:[0,0],hard:[0,0],expert:[0,0]});
 // v2.9: old Hard became Expert, so its win/loss record moves there
 if(!ST.v29){ST.expert=ST.hard;ST.hard=[0,0];ST.v29=true;save('mg_stats',ST);}
@@ -231,7 +242,7 @@ function hasZero(g){return g.some(row=>row.includes(0));}
 // Score: new number × tiles × 10; groups of 4+ get +50% per extra tile; combo chain step multiplies
 function scoreMerge(nv,sz,step){let s=nv*sz*10;if(sz>3)s=Math.round(s*(1+0.5*(sz-3)));return S.combos?s*step:s;}
 
-let grid=makeGrid(),maxN=START_MAX,turn=0,busy=false,gameOver=false,mode=2,players=[],undoSnap=null,undoUsed=false,gen=0,gameDiff='medium',gameLen=9,arenaI=0,bStyle=null;
+let grid=makeGrid(),maxN=START_MAX,turn=0,busy=false,gameOver=false,mode=2,players=[],undoSnap=null,undoUsed=false,gen=0,gameDiff='medium',gameLen=9,arenaI=0,bStyle=null,mySp='UNDO',blockK=null,spMode=null,selK=-1;
 function isCPU(){return mode!==2&&turn%2===1&&!gameOver;}
 function newHand(){return Array.from({length:gameLen},randCard);}
 
@@ -320,6 +331,8 @@ function drawBoard(){
     g.globalAlpha=al;g.drawImage(tileImage(v),x-w/2,y-w/2,w,w);
   }
   g.globalAlpha=1;
+  if(blockK){const r=Math.floor(blockK.k/GS),c=blockK.k%GS;g.save();rrect(g,c*STEP+2,r*STEP+2,CELL-4,CELL-4,10);g.setLineDash([6,4]);g.lineWidth=3;g.strokeStyle="#fff";g.stroke();g.setLineDash([]);g.fillStyle="rgba(0,0,0,.75)";rrect(g,c*STEP+CELL/2-17,r*STEP+CELL-17,34,14,4);g.fill();g.fillStyle="#fff";g.font="700 9px Orbitron,monospace";g.textAlign="center";g.textBaseline="middle";g.fillText("LOCK",c*STEP+CELL/2,r*STEP+CELL-10);g.restore();}
+  if(selK>=0){const r=Math.floor(selK/GS),c=selK%GS;rrect(g,c*STEP+1.5,r*STEP+1.5,CELL-3,CELL-3,12);g.lineWidth=4;g.strokeStyle="#FFD23F";g.stroke();g.lineWidth=1;}
   if(markK>=0){const r=Math.floor(markK/GS),c=markK%GS;rrect(g,c*STEP+1.5,r*STEP+1.5,CELL-3,CELL-3,12);g.lineWidth=3;g.strokeStyle="#fff";g.stroke();g.lineWidth=1;}
 }
 function flushDone(){const w=doneWaiters;doneWaiters=[];w.forEach(f=>f());}
@@ -347,7 +360,7 @@ function renderPlayers(){
   document.getElementById("players").innerHTML=players.map((p,i)=>{
     const a=i===(turn%2)&&!gameOver;
     const th=handHTML(p,a);
-    return`<div class="player ${a?"active":"inactive"}"><div class="phead"><span class="pname">${p.name}${a?" ▶":""}</span><span class="pbest">BEST ${p.bestTile}</span></div><div class="pscore">${p.score.toLocaleString()}</div><div class="hand">${th}${!p.tiles.length?'<span style="font-size:10px;color:#ffffffbb">empty</span>':""}</div></div>`;
+    return`<div class="player ${a?"active":"inactive"}"><div class="phead"><span class="pname">${p.name}${a?" ▶":""}</span><span class="pbest">BEST ${p.bestTile}</span></div><div class="pscore">${p.score.toLocaleString()}</div>${mode===3&&p.sp?`<div class="spb">⚡ ${p.sp}${p.spUsed?" · USED":p.dbl?" · ×2 NEXT":""}</div>`:""}<div class="hand">${th}${!p.tiles.length?'<span style="font-size:10px;color:#ffffffbb">empty</span>':""}</div></div>`;
   }).join("");
 }
 function winnerName(ps=players){
@@ -368,8 +381,8 @@ function renderHint(){
     el.innerHTML=`<div><div class="gameover-title">${w==="Tie"?"🤝 TIE":w==="YOU"?"🏆 YOU WIN":"🏆 "+w+" WINS"}</div><div class="gameover-scores">${players.map(p=>p.name+" "+p.score.toLocaleString()).join(" | ")}</div><div class="gameover-scores">won by ${S.winBy==='score'?'score':'highest tile'}</div>${mode===3?arenaEnd(w):`<button class="play-again" onclick="startGame(mode)">PLAY AGAIN</button><br/><button class="restart-btn" onclick="showMenu()">menu</button>`}</div>`;
   }else{
     const m=p.tiles[0],l=m!=null?cl(m):"",mc=MC[l]||"#fff";
-    const canUndo=mode!==2&&undoSnap&&!undoUsed&&!isCPU();
-    el.innerHTML=(mode===3?`<div class="tnote">${bStyle?RIVALS[arenaI].name+"'S TILES":"YOUR TILES"}</div>`:"")+(p.tiles.length?`${isCPU()?"computer is thinking… ":"tap a tile to play "}<span class="modval" style="color:${mc};text-shadow:0 0 8px ${mc}">${l}</span>`:"no cards")+`<br/>${canUndo?'<button class="restart-btn undo" onclick="undo()">undo</button> ':''}<button class="restart-btn" onclick="showMenu()">menu</button>`;
+    const canUndo=(mode===1||(mode===3&&players[0].sp==='UNDO'&&!players[0].spUsed))&&undoSnap&&!undoUsed&&!isCPU()&&!spMode;
+    el.innerHTML=(mode===3?`<div class="tnote">${bStyle?RIVALS[arenaI].name+"'S TILES":"YOUR TILES"}</div>`:"")+(spMode?spText():p.tiles.length?`${isCPU()?"computer is thinking… ":"tap a tile to play "}<span class="modval" style="color:${mc};text-shadow:0 0 8px ${mc}">${l}</span>`:"no cards")+`<br/>${canUndo?'<button class="restart-btn undo" onclick="undo()">undo</button> ':''}${spBtn()}<button class="restart-btn" onclick="showMenu()">menu</button>`;
   }
   document.getElementById("maxlabel").textContent="MAX "+maxN;
 }
@@ -394,19 +407,21 @@ const sfx={
   lose(){[392,330,262].forEach((f,i)=>tone(f,.3,"sine",.12,i*.15));}
 };
 
-async function handleClick(r,c,fromCPU){
+async function handleClick(r,c,fromCPU,act){
   if(busy||gameOver)return;
   if(isCPU()&&!fromCPU)return;
+  if(spMode&&!fromCPU&&!act)return spTap(r,c);
   const ci=turn%2,player=players[ci];
   if(!player.tiles.length)return;
+  if(blockK&&blockK.who===ci&&blockK.k===r*GS+c){if(!fromCPU){showPop("LOCKED","callout");sfx.tap();}return;}
   const myGen=gen,w=async ms=>{await sleep(ms);if(myGen!==gen)throw"stale";},settle=async cap=>{await animDone(cap);if(myGen!==gen)throw"stale";};
-  if(mode!==2&&!fromCPU&&!undoUsed)undoSnap=JSON.stringify({grid,maxN,turn,players});
+  if(mode!==2&&!fromCPU&&!undoUsed)undoSnap=JSON.stringify({grid,maxN,turn,players,blockK});
   busy=true;
   try{
   const card=player.tiles[0];
   let curMax=maxN,pts=0,mergeCount=0,newBest=player.bestTile;
   if(card==='x2')sfx.power();else sfx.tap();
-  grid=applyCard(grid,r,c,card,maxN);
+  grid=act?act.fn(grid):applyCard(grid,r,c,card,maxN);
   const pref=hasZero(grid)?null:[r,c]; // merge lands on the tapped tile
   let focus=null; // after tiles fall, the next merge lands where they dropped
   if(hasZero(grid)){
@@ -436,9 +451,11 @@ async function handleClick(r,c,fromCPU){
     renderGrid(null,null,fallDist(spawned));await settle(700);
     renderGrid();await w(16);
   }
-  if(pts>0)showPop("+"+pts.toLocaleString());
+  if(player.dbl&&pts>0)pts*=2;
+  if(pts>0)showPop("+"+pts.toLocaleString()+(player.dbl?" (×2)":""));
   maxN=curMax;
-  players=players.map((p,i)=>{if(i!==ci)return p;const tn=(p.turns||0)+1,t=earnCards(p.tiles.slice(1),mergeCount,tn);return{...p,score:p.score+pts,tiles:t,bestTile:newBest,turns:tn};});
+  players=players.map((p,i)=>{if(i!==ci)return p;const tn=(p.turns||0)+1,t=earnCards(act&&act.keep?p.tiles.slice():p.tiles.slice(1),mergeCount,tn);return{...p,score:p.score+pts,tiles:t,bestTile:newBest,turns:tn,dbl:false};});
+  if(blockK&&blockK.who===ci)blockK=null;
   const wasOut=isOut(players[ci]);
   if(shouldEnd(players)){gameOver=true;finishGame();}
   else{if(wasOut){const o=players[ci],l=players[1-ci];showPop(o.name==="YOU"?"OUT OF CARDS — "+l.name+" MUST PASS YOU":o.name+" IS OUT — "+l.name+" MUST PASS","callout outmsg");}turn++;if(isOut(players[turn%2]))turn++;}
@@ -449,12 +466,12 @@ async function handleClick(r,c,fromCPU){
   if(isCPU())cpuMove();
 }
 // Saved game: written after every finished move, so leaving (or closing the app) never loses your game
-function saveState(){try{localStorage.setItem('mt_game',JSON.stringify({mode,grid,maxN,turn,players,undoSnap,undoUsed,gameDiff,gameLen,arenaI,bStyle}));}catch(e){}}
+function saveState(){try{localStorage.setItem('mt_game',JSON.stringify({mode,grid,maxN,turn,players,undoSnap,undoUsed,gameDiff,gameLen,arenaI,bStyle,blockK}));}catch(e){}}
 function loadState(){try{return JSON.parse(localStorage.getItem('mt_game'));}catch(e){return null;}}
 function clearState(){try{localStorage.removeItem('mt_game');}catch(e){}}
 function continueGame(){
   const g=loadState();if(!g)return showMenu();
-  ({mode,grid,maxN,turn,players,undoSnap,undoUsed,gameDiff,gameLen}=g);arenaI=g.arenaI||0;bStyle=g.bStyle||null;
+  ({mode,grid,maxN,turn,players,undoSnap,undoUsed,gameDiff,gameLen}=g);arenaI=g.arenaI||0;bStyle=g.bStyle||null;blockK=g.blockK||null;spMode=null;selK=-1;
   players.forEach(p=>p.tiles=p.tiles.map(t=>t==='bomb'?'x2':t));
   gameOver=false;busy=false;gen++;
   hideAll();renderPlayers();renderGrid();renderHint();
@@ -469,16 +486,18 @@ function finishGame(){
 }
 function undo(){
   if(busy||!undoSnap||undoUsed||gameOver)return;
-  const s=JSON.parse(undoSnap);grid=s.grid;maxN=s.maxN;turn=s.turn;players=s.players;
+  const s=JSON.parse(undoSnap);grid=s.grid;maxN=s.maxN;turn=s.turn;players=s.players;blockK=s.blockK||null;if(mode===3)players[0].spUsed=true;
   undoUsed=true;undoSnap=null;gen++;sfx.tap();saveState();
   renderPlayers();renderGrid();renderHint();
 }
 
 // Computer player
 // One move worked out without the random refill: final board, points, merges, highest new tile
-function simMove(g0,r,c,card,mx){
-  let g=applyCard(g0,r,c,card,mx),pts=0,best=0,n=0,step=0;
-  const pref=hasZero(g)?null:[r,c];let focus=null;if(pref===null){const p0=g;g=gravity(g);focus=landed(p0,g);}
+function simMove(g0,r,c,card,mx){return simAfter(applyCard(g0,r,c,card,mx),mx,[r,c]);}
+// any changed board (card, special tile): merges worked out without the random refill
+function simAfter(g,mx,rc){
+  let pts=0,best=0,n=0,step=0;
+  const pref=hasZero(g)?null:rc;let focus=null;if(pref===null){const p0=g;g=gravity(g);focus=landed(p0,g);}
   for(;;){const res=mergeOnce(g,mx,step===0?pref:null,focus);if(!res)break;step++;
     for(const{nv,grp}of res.info){pts+=scoreMerge(nv,grp.length,step);n++;if(nv>best)best=nv;}
     mx=res.maxN;g=gravity(res.grid);focus=landed(res.grid,g);}
@@ -518,16 +537,82 @@ async function cpuMove(){
   const card=players[1].tiles[0],opts=[];
   const ctx=gameDiff==='expert'?{mine:players[1].bestTile,opp:players[0].bestTile,look:true}:null;
   const rv=mode===3?RIVALS[arenaI]:null;
-  for(let r=0;r<GS;r++)for(let c=0;c<GS;c++)if(grid[r][c])opts.push({r,c,s:evalMove(grid,r,c,card,maxN,ctx,rv&&rv.style)+Math.random()*5});
+  for(let r=0;r<GS;r++)for(let c=0;c<GS;c++)if(grid[r][c]&&!(blockK&&blockK.who===1&&blockK.k===r*GS+c))opts.push({r,c,s:evalMove(grid,r,c,card,maxN,ctx,rv&&rv.style)+Math.random()*5});
   opts.sort((a,b)=>b.s-a.s);
   const any=n=>opts[Math.floor(Math.random()*Math.min(n,opts.length))];
   let pick=opts[0];
   if(gameDiff==='hard'&&opts.length>1&&Math.random()<(rv&&rv.slop!=null?rv.slop:.25))pick=opts[1+Math.floor(Math.random()*Math.min(2,opts.length-1))]; // hard: a lesser move about 1 in 4
   if(gameDiff==='medium')pick=any(3);
   if(gameDiff==='easy'){const m=opts.filter(o=>o.s>20);pick=m.length&&(players[1].tiles.length<=2||Math.random()<.55)?m[m.length-1-Math.floor(Math.random()*Math.ceil(m.length/2))]:any(opts.length);} // easy: weakest merges, so it keeps earning cards
+  // Arena: the rival's special tile, decided with the same move check
+  let act=null;
+  if(rv&&!players[1].spUsed&&players[1].sp!=='UNDO'&&players[1].sp!=='BLOCK'){
+    const sp=cpuSpecial(players[1].sp,grid,card,maxN,pick);
+    if(sp){players[1].spUsed=true;showPop(rv.name+": "+players[1].sp,"callout");
+      if(sp.kind==='REROLL'){players[1].tiles[0]=randCard(maxN);renderPlayers();await sleep(600);if(my!==gen)return;return cpuMove();}
+      if(sp.kind==='DOUBLE'){players[1].dbl=true;renderPlayers();}
+      else{act=sp;pick={r:sp.r,c:sp.c};}}
+  }
   markK=pick.r*GS+pick.c;drawBoard(); // show the computer's pick
   await sleep(350);if(my!==gen)return;
-  handleClick(pick.r,pick.c,true);
+  const snap=rv&&players[1].sp==='UNDO'&&!players[1].spUsed?JSON.stringify({grid,maxN,turn,players,blockK}):null,before=players[1].score;
+  await handleClick(pick.r,pick.c,true,act);
+  if(!rv||my!==gen||gameOver||isCPU())return;
+  if(snap&&players[1].score===before){ // Hollow Saint: takes back a move that scored nothing, then moves again
+    const s=JSON.parse(snap);grid=s.grid;maxN=s.maxN;turn=s.turn;players=s.players;blockK=s.blockK||null;players[1].spUsed=true;
+    showPop(rv.name+": UNDO","callout");renderPlayers();renderGrid();renderHint();saveState();return cpuMove();}
+  if(players[1].sp==='BLOCK'&&!players[1].spUsed&&players[0].tiles.length){ // Glass Widow: locks your best tile for your next turn
+    const k=cpuBlock(grid,players[0].tiles[0],maxN);
+    if(k>=0){players[1].spUsed=true;blockK={k,who:0};showPop(rv.name+": BLOCK","callout");saveState();renderPlayers();drawBoard();}}
+}
+// What a move is worth to the computer (same as the normal score check)
+function spVal(m){return m.pts+m.n*25+m.best*(S.winBy==='tile'?60:15);}
+// The rival's special: returns an action when it beats the best normal move by enough, else null
+function cpuSpecial(sp,g,card,mx,pick){
+  const norm=simMove(g,pick.r,pick.c,card,mx),nv=spVal(norm),ok=k=>!(blockK&&blockK.who===1&&blockK.k===k);
+  let best=null,bv=-1;const consider=(m,a)=>{const v=spVal(m);if(m.n&&v>bv){bv=v;best=a;}};
+  if(sp==='REROLL')return norm.n===0?{kind:'REROLL'}:null;
+  if(sp==='DOUBLE')return norm.pts>=150?{kind:'DOUBLE'}:null;
+  for(let r=0;r<GS;r++)for(let c=0;c<GS;c++){if(!g[r][c]||!ok(r*GS+c))continue;
+    if(sp==='SHIFT')consider(simMove(g,r,c,1,mx),{kind:sp,r,c,keep:true,fn:x=>applyCard(x,r,c,1,mx)});
+    if(sp==='WILD')for(const w of[-3,-2,-1,1,2,3])consider(simMove(g,r,c,w,mx),{kind:sp,r,c,keep:true,fn:x=>applyCard(x,r,c,w,mx)});
+    if(sp==='SWAP')for(const[dr,dc]of[[0,1],[1,0]]){const r2=r+dr,c2=c+dc;if(r2<GS&&c2<GS&&g[r2][c2]&&g[r2][c2]!==g[r][c]&&ok(r2*GS+c2)){const a=r*GS+c,b=r2*GS+c2;consider(simAfter(swapCells(g,a,b),mx,[r,c]),{kind:sp,r,c,keep:true,fn:x=>swapCells(x,a,b)});}}
+  }
+  if(sp==='TIDE')for(let r=0;r<GS;r++){const c=g[r].findIndex(v=>v>0);if(c>=0&&ok(r*GS+c))consider(simAfter(tideRow(g,r),mx,[r,c]),{kind:sp,r,c,keep:true,fn:x=>tideRow(x,r)});}
+  return best&&bv>nv+60?best:null;
+}
+// Which tile to lock: where the other player's next card would score most
+function cpuBlock(g,card,mx){let k=-1,bv=99;for(let r=0;r<GS;r++)for(let c=0;c<GS;c++)if(g[r][c]){const v=spVal(simMove(g,r,c,card,mx));if(v>bv){bv=v;k=r*GS+c;}}return k;}
+// Your special tile (Arena)
+function spBtn(){if(mode!==3||isCPU()||busy||gameOver||turn%2!==0)return"";const p=players[0];if(!p.sp||p.spUsed||p.sp==='UNDO')return"";
+  return spMode?'<button class="restart-btn" onclick="cancelSp()">cancel</button> ':`<button class="restart-btn sp-btn" onclick="useSpecial()">⚡ ${p.sp}</button> `;}
+function spText(){const k=spMode.kind;
+  if(k==='WILD'&&spMode.card==null)return'pick your card: '+[-3,-2,-1,1,2,3].map(v=>`<button class="restart-btn sp-btn" onclick="setWild(${v})">${cl(v)}</button>`).join(' ');
+  return({SHIFT:'tap a tile to add +1',TIDE:'tap a tile: its whole row goes +1',BLOCK:'tap a tile to lock it',SWAP:selK>=0?'tap a tile next to it to swap':'tap the first tile to swap',WILD:'tap a tile to play '+cl(spMode.card)})[k];}
+function useSpecial(){
+  if(mode!==3||busy||gameOver||isCPU()||turn%2!==0)return;const p=players[0];if(!p.sp||p.spUsed)return;
+  sfx.power();
+  if(p.sp==='REROLL'){if(!p.tiles.length)return;p.spUsed=true;p.tiles[0]=randCard(maxN);showPop("REROLL","callout");}
+  else if(p.sp==='DOUBLE'){p.spUsed=true;p.dbl=true;showPop("NEXT MOVE ×2","callout");}
+  else if(p.sp!=='UNDO'){spMode={kind:p.sp,card:null};selK=-1;}
+  saveState();renderPlayers();renderHint();
+}
+function setWild(v){if(spMode&&spMode.kind==='WILD'){spMode.card=v;renderHint();}}
+function cancelSp(){spMode=null;selK=-1;renderHint();drawBoard();}
+function spTap(r,c){
+  const k=r*GS+c,K=spMode.kind,p=players[0],mx=maxN;
+  if(blockK&&blockK.who===0&&blockK.k===k){showPop("LOCKED","callout");return;}
+  let act=null;
+  if(K==='BLOCK'){p.spUsed=true;spMode=null;blockK={k,who:1};sfx.tap();showPop("LOCKED","callout");saveState();renderPlayers();renderHint();drawBoard();return;}
+  if(K==='SHIFT')act={keep:true,fn:x=>applyCard(x,r,c,1,mx)};
+  if(K==='TIDE')act={keep:true,fn:x=>tideRow(x,r)};
+  if(K==='WILD'){if(spMode.card==null)return;const w=spMode.card;act={keep:true,fn:x=>applyCard(x,r,c,w,mx)};}
+  if(K==='SWAP'){if(selK<0||selK===k){selK=selK===k?-1:k;drawBoard();renderHint();return;}
+    if(!touching(selK,k)){selK=k;drawBoard();renderHint();return;}
+    const a=selK;act={keep:true,fn:x=>swapCells(x,a,k)};}
+  if(!act)return;
+  p.spUsed=true;spMode=null;selK=-1;
+  return handleClick(r,c,false,act);
 }
 
 // Menus
@@ -564,11 +649,19 @@ function showArena(){
   `</div><button class="small" onclick="showMenu()">BACK</button>`;
 }
 function tilePrev(st){try{return tileImage(7,st).toDataURL();}catch(e){return;}}
-function startArena(i){if(i<0||i>=AR.open||i>=RIVALS.length)return;arenaI=i;startGame(3);}
+function startArena(i,sp){if(i<0||i>=AR.open||i>=RIVALS.length)return;const l=spUnlocked();
+  if(!sp&&l.length>1)return showSpPick(i);
+  mySp=sp&&l.includes(sp)?sp:'UNDO';AR.last=mySp;save('mt_arena',AR);arenaI=i;startGame(3);}
+function showSpPick(i){
+  hideAll();const el=document.getElementById("arena");el.hidden=false;const l=spUnlocked(),cur=l.includes(AR.last)?AR.last:'UNDO';
+  el.innerHTML=`<h2>SPECIAL</h2><div class="arena-note">vs ${RIVALS[i].name} (their special: ${RIVALS[i].sp})<br/>Pick the special tile you bring. You can use it once.</div><div class="sppick">`+
+  l.map(s=>`<button class="chip${s===cur?" on":""}" onclick="startArena(${i},'${s}')">${s}</button>`).join("")+`</div><div class="spdesc">`+l.map(s=>`<b>${s}</b>: ${SPECIALS[s]}`).join("<br/>")+`</div><button class="small" onclick="showArena()">BACK</button>`;
+}
 function arenaEnd(w){
   const nx=arenaI+1,won=w==="YOU";
   const msg=won?(arenaI===RIVALS.length-1?'<div class="gameover-scores">👑 YOU BEAT THE CHAMPION</div>':`<div class="gameover-scores">UNLOCKED: ${RIVALS[nx].name}</div>`):"";
-  return msg+(won&&nx<RIVALS.length?`<button class="play-again" onclick="startArena(${nx})">NEXT: ${RIVALS[nx].name}</button><br/>`:`<button class="play-again" onclick="startArena(arenaI)">REMATCH</button><br/>`)+`<button class="restart-btn" onclick="showArena()">arena</button> <button class="restart-btn" onclick="showMenu()">menu</button>`;
+  const gain=won&&!['UNDO'].concat(RIVALS.slice(0,arenaI).filter((R,j)=>(AR.rec[j]||[0])[0]>0).map(R=>R.sp)).includes(RIVALS[arenaI].sp)&&(AR.rec[arenaI]||[0])[0]===1?`<div class="gameover-scores">NEW SPECIAL: ${RIVALS[arenaI].sp}</div>`:"";
+  return msg+gain+(won&&nx<RIVALS.length?`<button class="play-again" onclick="startArena(${nx})">NEXT: ${RIVALS[nx].name}</button><br/>`:`<button class="play-again" onclick="startArena(arenaI,mySp)">REMATCH</button><br/>`)+`<button class="restart-btn" onclick="showArena()">arena</button> <button class="restart-btn" onclick="showMenu()">menu</button>`;
 }
 function showSettings(){
   hideAll();const el=document.getElementById("settings");el.hidden=false;
@@ -591,14 +684,15 @@ function showHow(){
   <p><b>Cards:</b> they start at +1 to +3 and −1 to −3. As the board's numbers climb, ±1 cards get rarer, ±3 get more common, and bigger cards start showing up: ±4 once a 9 is made, ±5 at 11, ±6 at 13, ±7 at 15. Cards never go past 7, the highest starting number.</p><p><b>4.</b> Every merge earns you a new card. When one player runs out of cards, the other keeps going only until they pass that player's score; then the game ends. If they run out first, the player who ran out wins. No game runs longer than 3 times its starting cards.</p>
   <p><b>5.</b> Bigger groups and higher numbers score more. Most points wins (switch to highest tile in Settings).</p>
   <p><b style="color:#FFD23F">POWER CARDS:</b> <b style="color:#E040FB">×2</b> doubles a tile.</p>
-  <p><b style="color:#FFD23F">UNDO:</b> In games against the computer you get one undo per game.</p><p><b style="color:#FFD23F">ARENA:</b> Climb a ladder of 8 rivals, from Medium up to the champion, Red Tide. Beat one to unlock the next. Each match starts with a spin: the board uses YOUR TILES or THEIR TILES. You can rematch any rival you've unlocked.</p></div>
+  <p><b style="color:#FFD23F">UNDO:</b> In games against the computer you get one undo per game.</p><p><b style="color:#FFD23F">ARENA:</b> Climb a ladder of 8 rivals, from Medium up to the champion, Red Tide. Beat one to unlock the next. Each match starts with a spin: the board uses YOUR TILES or THEIR TILES. You and the rival each bring one special tile (⚡) to use once. You start with UNDO; beating a rival adds their special to your choices. You can rematch any rival you've unlocked.</p></div>
   <button class="small" onclick="showMenu()">BACK</button>`;
 }
 document.addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;S[b.dataset.k]=JSON.parse(b.dataset.v);save('mg_settings',S);sfx.tap();if(!document.getElementById("settings").hidden)showSettings();else showMenu();});
 function startGame(m,noSave){
   mode=m;gameLen=S.length;gameDiff=m===3?RIVALS[arenaI].diff:S.diff;grid=makeGrid();maxN=START_MAX;turn=0;busy=false;gameOver=false;undoSnap=null;undoUsed=false;gen++;
   const n=m===3?["YOU",RIVALS[arenaI].name]:m===1?["YOU","CPU"]:["P1","P2"];
-  players=n.map(name=>({name,score:0,tiles:newHand(),bestTile:0}));
+  players=n.map(name=>({name,score:0,tiles:newHand(),bestTile:0}));blockK=null;spMode=null;selK=-1;
+  if(m===3){players[0].sp=mySp;players[0].spUsed=false;players[1].sp=RIVALS[arenaI].sp;players[1].spUsed=false;}
   bStyle=null;
   if(!noSave)saveState();
   hideAll();renderPlayers();renderGrid();renderHint();
@@ -614,7 +708,7 @@ async function tileSpin(){
     el.innerHTML=(res==='theirs'?"THEIR TILES":"YOUR TILES")+`<div class="rs">${res==='theirs'?RIVALS[arenaI].name+"'S BOARD":"YOUR BOARD"}</div>`;
     sfx.tap();saveState();renderGrid();renderHint();await sleep(1000);
   }catch(e){}
-  el.remove();if(my===gen)busy=false;
+  el.remove();if(my===gen){busy=false;renderHint();}
 }
 startGame(2,true);showMenu();
 </script>

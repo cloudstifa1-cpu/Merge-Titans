@@ -144,7 +144,7 @@ const path = require('path');
       t('beating Red Tide makes you champion', AR.champ && AR.open === 8);
       showMenu(); t('menu has ARENA', /ARENA/.test(document.getElementById('menu').innerText));
       // saved arena game continues against the same rival
-      AR.open = 3; startArena(2); saveState(); startGame(1, true); continueGame();
+      AR.open = 3; startArena(2, 'UNDO'); saveState(); startGame(1, true); continueGame();
       t('continue keeps the arena rival', mode === 3 && arenaI === 2 && players[1].name === 'GLASS WIDOW');
       // every rival makes legal moves
       let legal = true;
@@ -175,7 +175,7 @@ const path = require('path');
   const arenaFin = await pg.evaluate(async () => {
     const res = []; AR.open = 8;
     for (let i = 0; i < RIVALS.length; i++) {
-      startArena(i);
+      startArena(i, 'UNDO');
       for (let n = 0; n < 4000 && !gameOver; n++) {
         if (!busy && !isCPU()) handleClick(Math.floor(Math.random()*GS), Math.floor(Math.random()*GS));
         await new Promise(r => setTimeout(r, 5));
@@ -206,11 +206,11 @@ const path = require('path');
     t('styled tiles differ from your tiles', tileImage(5, 'tide').toDataURL() !== tileImage(5, null).toDataURL());
     // spin sets the board to the rival's tiles or yours
     AR.open = 8; const real = rollTiles;
-    rollTiles = () => 'theirs'; startArena(7); await new Promise(r => setTimeout(r, 50));
+    rollTiles = () => 'theirs'; startArena(7, 'UNDO'); await new Promise(r => setTimeout(r, 50));
     t('THEIR TILES: board uses Red Tide\'s tiles, label shows it', bStyle === 'tide' && /RED TIDE'S TILES/.test(document.getElementById('hint').innerText) && !busy);
     saveState(); startGame(1, true); t('other modes use your tiles', bStyle === null); continueGame();
     t('continue keeps the rolled tiles', bStyle === 'tide');
-    rollTiles = () => 'yours'; startArena(7); await new Promise(r => setTimeout(r, 50));
+    rollTiles = () => 'yours'; startArena(7, 'UNDO'); await new Promise(r => setTimeout(r, 50));
     t('YOUR TILES: board uses your tiles', bStyle === null && !busy);
     rollTiles = real;
     showArena(); t('arena cards show each unlocked rival\'s tiles', document.querySelectorAll('#arena .tprev').length === 8);
@@ -218,6 +218,97 @@ const path = require('path');
     return out;
   });
   results.push(...p2);
+  // Arena Phase 3: special tiles
+  const p3 = await pg.evaluate(async () => {
+    const out = []; const t = (n, ok) => out.push([n, !!ok]); const tick = () => new Promise(r => setTimeout(r, 30));
+    const keepWin = S.winBy; S.winBy = 'score';
+    t('8 specials, each rival brings one', Object.keys(SPECIALS).length === 8 && RIVALS.every(R => SPECIALS[R.sp]));
+    AR = { open: 8, rec: [], champ: false, last: 'UNDO' };
+    t('you start with only UNDO', spUnlocked().join() === 'UNDO');
+    AR.rec[0] = [1, 0]; AR.rec[3] = [1, 0];
+    t('beating a rival adds their special', spUnlocked().join() === 'UNDO,SHIFT,DOUBLE');
+    startArena(1); t('choice screen lists unlocked specials', /SPECIAL/.test(document.getElementById('arena').innerText) && document.querySelectorAll('#arena .sppick .chip').length === 3 && mode !== 3 || document.getElementById('arena').hidden === false);
+    startArena(1, 'SHIFT'); await tick();
+    t('match starts with your pick and their special', mode === 3 && players[0].sp === 'SHIFT' && players[1].sp === 'REROLL' && !players[0].spUsed);
+    t('locked special can\'t be smuggled in', (() => { startArena(1, 'TIDE'); return players[0].sp === 'UNDO'; })());
+    await tick();
+    const setup = (sp, g) => { startArena(0, 'UNDO'); players[0].sp = sp; players[0].spUsed = false; grid = g.map(r => [...r]); maxN = 7; turn = 0; busy = false; spMode = null; selK = -1; blockK = null; renderHint(); };
+    const merge3 = [[1,2,1,2,1],[2,1,2,1,2],[4,4,3,1,2],[1,2,1,2,1],[2,1,2,1,2]];
+    // SHIFT: +1 without using the card
+    setup('SHIFT', merge3); await tick(); let c0 = players[0].tiles[0], n0 = players[0].tiles.length;
+    t('special button shows on your turn', /⚡ SHIFT/.test(document.getElementById('hint').innerText));
+    useSpecial(); await handleClick(2, 2);
+    t('SHIFT: +1 makes the merge, card kept, used once', players[0].score > 0 && players[0].tiles[0] === c0 && players[0].tiles.length >= n0 && players[0].spUsed && turn === 1);
+    turn = 0; busy = false; renderHint(); t('used special: button gone', !/⚡ SHIFT/.test(document.getElementById('hint').innerText));
+    useSpecial(); t('can\'t use it twice', spMode === null);
+    // TIDE / SWAP helpers
+    t('TIDE: every tile in the row goes +1', tideRow(merge3, 2)[2].join() === '5,5,4,2,3' && tideRow(merge3, 2)[1].join() === merge3[1].join());
+    t('SWAP: two touching tiles trade places', swapCells(merge3, 10, 11)[2].slice(0, 2).join() === '4,4' && touching(10, 11) && !touching(10, 12));
+    setup('SWAP', [[1,2,1,2,1],[2,1,2,1,2],[3,4,3,3,1],[1,2,1,2,1],[2,1,2,1,2]]); await tick();
+    useSpecial(); await handleClick(2, 3); t('SWAP: first tap selects', selK === 13);
+    await handleClick(2, 1); t('SWAP: not touching = new pick', selK === 11 && !players[0].spUsed);
+    await handleClick(2, 0); t('SWAP: touching tiles swap and merge', players[0].spUsed && players[0].score > 0);
+    // WILD
+    setup('WILD', merge3); await tick(); c0 = players[0].tiles[0];
+    useSpecial(); await handleClick(2, 2); t('WILD: must pick a card first', !players[0].spUsed);
+    setWild(1); await handleClick(2, 2); t('WILD: plays the picked card, keeps yours', players[0].spUsed && players[0].score > 0 && players[0].tiles[0] === c0);
+    // TIDE in play
+    setup('TIDE', [[1,2,1,2,1],[2,1,2,1,2],[4,4,1,2,1],[5,2,1,2,1],[2,1,2,1,2]]); await tick(); useSpecial(); await handleClick(2, 0);
+    t('TIDE: row goes up and scores', players[0].spUsed && players[0].score > 0);
+    // REROLL
+    setup('REROLL', merge3); await tick(); const realR = randCard; randCard = () => 3; players[0].tiles[0] = 1; useSpecial(); randCard = realR;
+    t('REROLL: next card replaced', players[0].tiles[0] === 3 && players[0].spUsed);
+    // DOUBLE
+    setup('DOUBLE', merge3); await tick(); players[0].tiles[0] = 1; useSpecial(); t('DOUBLE: marked for next move', players[0].dbl && players[0].spUsed);
+    S.combos = false; const first = scoreMerge(5, 3, 1); await handleClick(2, 2, false);
+    t('DOUBLE: next move scores ×2', players[0].score >= first * 2 && players[0].score % 2 === 0 && !players[0].dbl);
+    S.combos = true;
+    // BLOCK
+    setup('BLOCK', merge3); await tick(); useSpecial(); await handleClick(2, 2);
+    t('BLOCK: locks the tile for the rival, turn not used', blockK && blockK.k === 12 && blockK.who === 1 && turn === 0 && players[0].spUsed);
+    turn = 1; const opts = []; for (let r = 0; r < GS; r++) for (let c = 0; c < GS; c++) if (grid[r][c] && !(blockK && blockK.who === 1 && blockK.k === r*GS+c)) opts.push(r*GS+c);
+    { const bk = cpuBlock(merge3, 1, 7); t('rival can\'t pick the locked tile; rival BLOCK picks a tile you\'d score on', !opts.includes(12) && bk >= 0 && simMove(merge3, Math.floor(bk/GS), bk%GS, 1, 7).n > 0); }
+    blockK = { k: 12, who: 0 }; turn = 0; const sc = players[0].score; await handleClick(2, 2);
+    t('you can\'t tap a tile the rival locked', players[0].score === sc && turn === 0);
+    blockK = null;
+    // UNDO only through the special in Arena
+    setup('UNDO', merge3); await tick(); await handleClick(0, 0); turn = 0; busy = false; renderHint();
+    t('UNDO special shows the undo button', /undo/i.test(document.getElementById('hint').innerText));
+    undo(); t('UNDO: takes back the move, then it\'s used', players[0].spUsed);
+    setup('SHIFT', merge3); await tick(); await handleClick(0, 0); turn = 0; busy = false; renderHint();
+    t('no free undo in Arena when you brought another special', !/undo/i.test(document.getElementById('hint').innerText));
+    // rivals use their specials
+    const no = [[1,3,5,7,1],[5,7,1,3,5],[1,3,5,7,1],[5,7,1,3,5],[1,3,5,7,1]];
+    const pk = { r: 0, c: 0 };
+    t('rival SHIFT used when it beats the normal move', cpuSpecial('SHIFT', merge3, -3, 7, pk) && cpuSpecial('SHIFT', merge3, -3, 7, pk).kind === 'SHIFT');
+    t('rival WILD picks a card that merges', !!cpuSpecial('WILD', merge3, -3, 7, pk));
+    t('rival TIDE finds a row that merges', !!cpuSpecial('TIDE', [[1,2,1,2,1],[2,1,2,1,2],[4,4,1,2,1],[5,2,1,2,1],[2,1,2,1,2]], -3, 7, pk));
+    t('rival SWAP finds a swap that merges', !!cpuSpecial('SWAP', [[1,2,1,2,1],[2,1,2,1,2],[3,4,3,3,1],[1,2,1,2,1],[2,1,2,1,2]], -3, 7, pk));
+    t('rival REROLL only when no merge', cpuSpecial('REROLL', no, 1, 7, pk) && !cpuSpecial('REROLL', merge3, 1, 7, { r: 2, c: 2 }));
+    t('rival DOUBLE only on a big move', !cpuSpecial('DOUBLE', no, 1, 7, pk));
+    t('rival keeps its special when it wouldn\'t help', !cpuSpecial('SHIFT', no, 1, 7, pk) && !cpuSpecial('TIDE', no, 1, 7, pk));
+    S.winBy = keepWin; localStorage.removeItem('mt_arena'); AR = { open: 1, rec: [], champ: false, last: 'UNDO' }; clearState();
+    return out;
+  });
+  results.push(...p3);
+  // full matches where both sides bring specials
+  const p3m = await pg.evaluate(async () => {
+    AR = { open: 8, rec: RIVALS.map(() => [1, 0]), champ: false }; const used = [];
+    for (let i = 0; i < RIVALS.length; i++) {
+      startArena(i, Object.keys(SPECIALS)[i]); let mine = false;
+      for (let n = 0; n < 4000 && !gameOver; n++) {
+        if (!busy && !isCPU()) { if (!players[0].spUsed && players[0].sp !== 'UNDO' && Math.random() < .3) useSpecial();
+          if (spMode && spMode.kind === 'WILD') setWild(1);
+          handleClick(Math.floor(Math.random()*GS), Math.floor(Math.random()*GS)); }
+        await new Promise(r => setTimeout(r, 5));
+      }
+      used.push([gameOver, players[1].spUsed]);
+    }
+    localStorage.removeItem('mt_arena'); AR = { open: 1, rec: [], champ: false, last: 'UNDO' }; clearState();
+    return used;
+  });
+  results.push(['every arena match with specials finishes (' + p3m.map(x => x[0] ? (x[1] ? 'U' : 'n') : 'X').join('') + ')', p3m.every(x => x[0])]);
+  results.push(['rivals use their specials in real matches (at least 5 of 8)', p3m.filter(x => x[1]).length >= 5]);
   // web app files (Cloudflare)
   { const fs = require('fs'), R = p => path.join(__dirname, '..', p);
     const m = JSON.parse(fs.readFileSync(R('manifest.json'), 'utf8'));

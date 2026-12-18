@@ -8,7 +8,7 @@ Merge-number battle game: APK + browser version (Cloudflare Worker `merge-titans
 - #cards → `index.html`: grep `cardWeights`, `randCard`, `earnCards`
 - #cpu → `index.html`: grep `simMove`, `evalMove`, `cpuMove`
 - #board → `index.html`: grep `drawBoard`, `mergeOnce`, `refill`
-- #arena → `index.html`: grep `RIVALS`, `showArena`, `persona`, `arenaEnd`, `TSTYLE`, `styledTile`, `tileSpin`
+- #arena → `index.html`: grep `RIVALS`, `showArena`, `persona`, `arenaEnd`, `TSTYLE`, `styledTile`, `tileSpin`, `SPECIALS`, `useSpecial`, `spTap`, `cpuSpecial`, `cpuBlock`
 - #tests → `tests/run-tests.js` (Playwright; set PW_CHROME to a local Chrome if needed)
 - #arena plan → `ARENA.md` (Phases 1-3) + `art/arena/`
 - #gaps → `GAPS.md`
@@ -28,4 +28,4 @@ Merge-number battle game: APK + browser version (Cloudflare Worker `merge-titans
 - Notes-only (.md) commits don't run Actions.
 
 ## Next
-- Arena Phase 3 (special tiles) from `ARENA.md`. Phases 1-2 done.
+- Arena Phases 1-3 done. Raven plays Arena, then pick from GAPS.md (rival portraits as Raven draws them).

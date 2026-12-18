@@ -16,7 +16,7 @@ Arena is a third mode next to 1 PLAYER and 2 PLAYERS. You climb a ladder of 8 na
 - Red Tide's style: dark maroon plates, carved border, candle glow, based on `art/arena/red-tide-tiles-ref.jpg`.
 - Tests: the roll is about 50/50 over 1000 tries, every style draws every number from 1 to 20, and numbers pass the 7:1 contrast check.
 
-## Phase 3: Special tiles
+## Phase 3: Special tiles (DONE 2026-12-18)
 - Each player brings one special tile into a match and can use it once.
 - Each rival has a fixed special. You choose yours from the ones you've unlocked: you start with UNDO, and beating a rival adds their special to your choices.
 - The specials:
