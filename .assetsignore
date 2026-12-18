@@ -11,3 +11,4 @@ wrangler.jsonc
 .gitignore
 node_modules
 .wrangler
+art/arena/red-tide-tiles-ref.jpg

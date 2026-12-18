@@ -8,6 +8,7 @@ Merge-number battle game: APK + browser version (Cloudflare Worker `merge-titans
 - #cards → `index.html`: grep `cardWeights`, `randCard`, `earnCards`
 - #cpu → `index.html`: grep `simMove`, `evalMove`, `cpuMove`
 - #board → `index.html`: grep `drawBoard`, `mergeOnce`, `refill`
+- #arena → `index.html`: grep `RIVALS`, `showArena`, `persona`, `arenaEnd`; plan in `ARENA.md`
 - #tests → `tests/run-tests.js` (Playwright; set PW_CHROME to a local Chrome if needed)
 - #arena → `ARENA.md` (blueprint, Phases 1-3) + `art/arena/`
 - #gaps → `GAPS.md`

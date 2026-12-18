@@ -2,7 +2,7 @@
 
 Arena is a third mode next to 1 PLAYER and 2 PLAYERS. You climb a ladder of 8 named computer rivals, from Medium up to Expert. Each rival has their own portrait, tile style and special tile.
 
-## Phase 1: Arena ladder
+## Phase 1: Arena ladder (DONE 2026-12-18)
 - ARENA button on the main menu. It opens a screen with 8 rival cards: portrait, name, difficulty and your win/loss record against them.
 - The ladder starts at rival 1. Beating a rival unlocks the next one, and you can rematch any rival you've already unlocked.
 - Progress is saved on the phone (localStorage `mt_arena`).

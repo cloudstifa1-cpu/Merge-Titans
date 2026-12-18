@@ -122,6 +122,42 @@ const path = require('path');
       t('expert tile mode: picks the move that beats the player\'s best tile', evalMove(g,2,4,1,7,ctx) > evalMove(g,2,2,2,7,ctx) && simMove(g,2,4,1,7).best === 7);
       S.winBy = keep;
     }
+    // Arena ladder (2026-12-18)
+    {
+      t('arena: 8 rivals, Red Tide is the champion with Raven\'s portrait', RIVALS.length === 8 && RIVALS[7].name === 'RED TIDE' && RIVALS[7].img === 'art/arena/red-tide-portrait.jpg' && RIVALS[0].diff === 'medium' && RIVALS[7].diff === 'expert');
+      t('arena: rival colors are never red', RIVALS.every(R => !/^#FF(00|1|2|3|4)/i.test(R.col)));
+      const keepAR = JSON.stringify(AR), keepWin = S.winBy; S.winBy = 'score';
+      AR = { open: 1, rec: [], champ: false };
+      showArena(); const cards = document.querySelectorAll('#arena .rival');
+      t('arena screen: 8 rival cards, only the first unlocked', cards.length === 8 && !cards[0].disabled && [...cards].slice(1).every(c => c.disabled));
+      t('arena title big and fits', titleOk());
+      mode = 2; startArena(1); t('locked rival can\'t be started', mode === 2);
+      startArena(0); t('arena match: YOU vs the rival at the rival\'s level', mode === 3 && players[1].name === 'PIP EMBER' && gameDiff === 'medium' && isCPU() === false);
+      // a loss doesn't unlock, a win unlocks the next and saves
+      players[0].score = 10; players[1].score = 50; gameOver = true; finishGame();
+      t('loss: no unlock, loss recorded', AR.open === 1 && AR.rec[0][1] === 1);
+      startArena(0); players[0].score = 90; players[1].score = 50; gameOver = true; finishGame();
+      t('win: next rival unlocked and saved on the phone', AR.open === 2 && AR.rec[0][0] === 1 && JSON.parse(localStorage.getItem('mt_arena')).open === 2);
+      renderHint(); t('win screen offers the next rival', /NEXT: MOSSBACK/.test(document.getElementById('hint').innerText));
+      t('ladder unlocks in order (beating rival 1 again doesn\'t skip)', (() => { finishGame(); return AR.open === 2; })());
+      arenaI = 7; AR.open = 8; players[0].score = 99; players[1].score = 1; finishGame();
+      t('beating Red Tide makes you champion', AR.champ && AR.open === 8);
+      showMenu(); t('menu has ARENA', /ARENA/.test(document.getElementById('menu').innerText));
+      // saved arena game continues against the same rival
+      AR.open = 3; startArena(2); saveState(); startGame(1, true); continueGame();
+      t('continue keeps the arena rival', mode === 3 && arenaI === 2 && players[1].name === 'GLASS WIDOW');
+      // every rival makes legal moves
+      let legal = true;
+      for (const R of RIVALS) for (let k = 0; k < 20; k++) {
+        const g = makeGrid(); let best = null, bs = -Infinity;
+        for (let r = 0; r < GS; r++) for (let c = 0; c < GS; c++) { const v = evalMove(g, r, c, 2, 7, null, R.style); if (!isFinite(v)) legal = false; if (v > bs) { bs = v; best = [r, c]; } }
+        if (!best || !g[best[0]][best[1]]) legal = false;
+      }
+      t('every rival scores every move with a real number and picks a real tile', legal);
+      { const b = [[1,2,1,2,1],[2,1,2,1,2],[4,4,3,1,2],[1,2,1,2,1],[2,1,2,1,2]]; t('no style = same score as before', evalMove(b,2,2,1,7) === evalMove(b,2,2,1,7,null,undefined)); }
+      { const b = [[1,2,1,2,1],[2,1,2,1,2],[4,4,3,1,2],[1,2,1,2,1],[2,1,2,1,2]]; t('combo chaser and high-tile hunter add weight for merges', evalMove(b,2,2,1,7,null,'combo') > evalMove(b,2,2,1,7) && evalMove(b,2,2,1,7,null,'hunter') > evalMove(b,2,2,1,7)); }
+      AR = JSON.parse(keepAR); save('mt_arena', AR); S.winBy = keepWin; clearState();
+    }
     S.power = true;
     return out;
   });
@@ -135,11 +171,27 @@ const path = require('path');
     return { over: gameOver, turns: players.map(p => p.turns || 0), w: winnerName() };
   });
   results.push(['expert game ends (' + JSON.stringify(fin) + ')', fin.over && Math.max(...fin.turns) <= 18]);
+  // a full Arena match against every rival has to finish
+  const arenaFin = await pg.evaluate(async () => {
+    const res = []; AR.open = 8;
+    for (let i = 0; i < RIVALS.length; i++) {
+      startArena(i);
+      for (let n = 0; n < 4000 && !gameOver; n++) {
+        if (!busy && !isCPU()) handleClick(Math.floor(Math.random()*GS), Math.floor(Math.random()*GS));
+        await new Promise(r => setTimeout(r, 5));
+      }
+      res.push(gameOver);
+    }
+    localStorage.removeItem('mt_arena'); AR = { open: 1, rec: [], champ: false }; clearState();
+    return res;
+  });
+  results.push(['a full arena match against each of the 8 rivals finishes (' + arenaFin.join(',') + ')', arenaFin.length === 8 && arenaFin.every(x => x)]);
   // web app files (Cloudflare)
   { const fs = require('fs'), R = p => path.join(__dirname, '..', p);
     const m = JSON.parse(fs.readFileSync(R('manifest.json'), 'utf8'));
     results.push(['manifest: standalone, 512 icon', m.display === 'standalone' && m.icons.some(i => i.sizes === '512x512')]);
     const sw = fs.readFileSync(R('sw.js'), 'utf8');
+    results.push(['Red Tide portrait ships (web cache + APK)', fs.existsSync(R('art/arena/red-tide-portrait.jpg')) && sw.includes('art/arena/red-tide-portrait.jpg') && fs.readFileSync(R('android/build.sh'), 'utf8').includes('red-tide-portrait.jpg')]);
     results.push(['offline cache has page, icon, fonts', ['index.html', 'icon.png', 'manifest.json'].every(f => sw.includes(f)) && fs.readdirSync(R('fonts')).every(f => sw.includes(f))]);
     const ig = fs.readFileSync(R('.assetsignore'), 'utf8');
     results.push(['Cloudflare never serves keys, tests, android code', ['android', '.git', 'tests', '*.jks'].every(x => ig.split('\n').includes(x))]);

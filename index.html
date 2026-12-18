@@ -75,6 +75,15 @@
     .overlay h2{font-size:min(48px,13vw);line-height:1.12;text-align:center;font-weight:900;color:#fff;letter-spacing:.04em;margin-bottom:6px;-webkit-text-stroke:2px #fff;paint-order:stroke fill;text-shadow:0 0 18px #00D4FF,0 0 4px #00D4FF;}
     .overlay button{font-family:'Orbitron',monospace;cursor:pointer;color:#fff;letter-spacing:.08em;}
     .big{width:260px;padding:16px;border-radius:14px;font-size:15px;font-weight:700;background:#00D4FF22;border:4px solid #00D4FF;box-shadow:0 0 14px #00D4FF66;}
+    .big.arena{background:#FFD23F22;border-color:#FFD23F;box-shadow:0 0 14px #FFD23F66;}
+    .rivals{display:flex;flex-direction:column;gap:8px;width:min(340px,100%);}
+    .rival{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.06);border:3px solid rgba(255,255,255,.6);text-align:left;width:100%;}
+    .rival.next{border-color:#FFD23F;box-shadow:0 0 12px #FFD23F55;}
+    .rival.locked{border-style:dashed;background:transparent;}
+    .rival .pic{width:56px;height:56px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px;color:#0a0a14;object-fit:cover;border:2px solid #fff;}
+    .rival.locked .pic{background:#2a2a3a;color:#fff;}
+    .rival .rn{font-size:13px;font-weight:900;color:#fff;}.rival .rl{font-size:10px;color:#fff;margin-top:4px;line-height:1.5;}
+    .arena-note{font-size:11px;color:#fff;text-align:center;line-height:1.6;}
     .big.p2{background:#FF3CAC22;border-color:#FF3CAC;box-shadow:0 0 14px #FF3CAC66;}
     .big .sub{font-size:11px;color:#fff;margin-top:6px;}
     .inst{display:block;margin:10px auto 0;color:#fff;}
@@ -116,6 +125,7 @@
 <div id="menu" class="overlay"></div>
 <div id="how" class="overlay" hidden></div>
 <div id="settings" class="overlay" hidden></div>
+<div id="arena" class="overlay" hidden></div>
 <script>
 const GS=5;
 const PAL={0:{bg:"#111122",glow:"transparent",text:"#222244"},1:{bg:"#FF3CAC",glow:"#FF3CAC",text:"#fff"},2:{bg:"#FF6B35",glow:"#FF6B35",text:"#fff"},3:{bg:"#FFD23F",glow:"#FFD23F",text:"#1a1a00"},4:{bg:"#3BFF73",glow:"#3BFF73",text:"#001a00"},5:{bg:"#00D4FF",glow:"#00D4FF",text:"#001a22"},6:{bg:"#784DFF",glow:"#784DFF",text:"#fff"},7:{bg:"#FF4D6D",glow:"#FF4D6D",text:"#fff"},8:{bg:"#FF9500",glow:"#FF9500",text:"#1a0800"},9:{bg:"#B3FFF0",glow:"#00FFD1",text:"#001a13"},10:{bg:"#E040FB",glow:"#E040FB",text:"#fff"}};
@@ -129,6 +139,17 @@ function load(k,d){try{return Object.assign({},d,JSON.parse(localStorage.getItem
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
 const DEF={winBy:'score',combos:true,length:7,threes:true,power:true,diff:'medium',sound:true,buzz:true};
 let S=load('mg_settings',DEF);S.length=7;S.buzz=false; // only the one game: 7 starting cards; no vibration (Raven, 2026-12-06/07)
+// Arena: 8 named rivals, easiest to hardest (ARENA.md). diff = computer level, slop = chance of a lesser move (hard), style = personality.
+const RIVALS=[
+ {name:'PIP EMBER',lvl:'MEDIUM',diff:'medium',style:'grab',sp:'SHIFT',col:'#FFD23F'},
+ {name:'MOSSBACK',lvl:'MEDIUM',diff:'medium',style:'steady',sp:'REROLL',col:'#3BFF73'},
+ {name:'GLASS WIDOW',lvl:'MEDIUM+',diff:'hard',slop:.45,style:'block',sp:'BLOCK',col:'#B3FFF0'},
+ {name:'BRASS JACK',lvl:'HARD',diff:'hard',slop:.25,style:'combo',sp:'DOUBLE',col:'#FF6B35'},
+ {name:'HOLLOW SAINT',lvl:'HARD',diff:'hard',slop:.25,style:'careful',sp:'UNDO',col:'#E8E8F0'},
+ {name:'MIREFANG',lvl:'HARD+',diff:'hard',slop:.1,style:'hunter',sp:'SWAP',col:'#00D4FF'},
+ {name:'IRON SABLE',lvl:'EXPERT',diff:'expert',style:'all',sp:'WILD',col:'#C8D0DC'},
+ {name:'RED TIDE',lvl:'EXPERT · CHAMPION',diff:'expert',style:'hunterblock',sp:'TIDE',col:'#FFB38A',img:'art/arena/red-tide-portrait.jpg'}];
+let AR=load('mt_arena',{open:1,rec:[],champ:false});
 let ST=load('mg_stats',{best1p:0,easy:[0,0],medium:[0,0],hard:[0,0],expert:[0,0]});
 // v2.9: old Hard became Expert, so its win/loss record moves there
 if(!ST.v29){ST.expert=ST.hard;ST.hard=[0,0];ST.v29=true;save('mg_stats',ST);}
@@ -190,8 +211,8 @@ function hasZero(g){return g.some(row=>row.includes(0));}
 // Score: new number × tiles × 10; groups of 4+ get +50% per extra tile; combo chain step multiplies
 function scoreMerge(nv,sz,step){let s=nv*sz*10;if(sz>3)s=Math.round(s*(1+0.5*(sz-3)));return S.combos?s*step:s;}
 
-let grid=makeGrid(),maxN=START_MAX,turn=0,busy=false,gameOver=false,mode=2,players=[],undoSnap=null,undoUsed=false,gen=0,gameDiff='medium',gameLen=9;
-function isCPU(){return mode===1&&turn%2===1&&!gameOver;}
+let grid=makeGrid(),maxN=START_MAX,turn=0,busy=false,gameOver=false,mode=2,players=[],undoSnap=null,undoUsed=false,gen=0,gameDiff='medium',gameLen=9,arenaI=0;
+function isCPU(){return mode!==2&&turn%2===1&&!gameOver;}
 function newHand(){return Array.from({length:gameLen},randCard);}
 
 // ---- Board drawn on ONE canvas, the way real games do it: each tile picture is painted once per number,
@@ -302,10 +323,10 @@ function renderHint(){
   const el=document.getElementById("hint"),p=players[turn%2];
   if(gameOver){
     const w=winnerName();
-    el.innerHTML=`<div><div class="gameover-title">${w==="Tie"?"🤝 TIE":w==="YOU"?"🏆 YOU WIN":"🏆 "+w+" WINS"}</div><div class="gameover-scores">${players.map(p=>p.name+" "+p.score.toLocaleString()).join(" | ")}</div><div class="gameover-scores">won by ${S.winBy==='score'?'score':'highest tile'}</div><button class="play-again" onclick="startGame(mode)">PLAY AGAIN</button><br/><button class="restart-btn" onclick="showMenu()">menu</button></div>`;
+    el.innerHTML=`<div><div class="gameover-title">${w==="Tie"?"🤝 TIE":w==="YOU"?"🏆 YOU WIN":"🏆 "+w+" WINS"}</div><div class="gameover-scores">${players.map(p=>p.name+" "+p.score.toLocaleString()).join(" | ")}</div><div class="gameover-scores">won by ${S.winBy==='score'?'score':'highest tile'}</div>${mode===3?arenaEnd(w):`<button class="play-again" onclick="startGame(mode)">PLAY AGAIN</button><br/><button class="restart-btn" onclick="showMenu()">menu</button>`}</div>`;
   }else{
     const m=p.tiles[0],l=m!=null?cl(m):"",mc=MC[l]||"#fff";
-    const canUndo=mode===1&&undoSnap&&!undoUsed&&!isCPU();
+    const canUndo=mode!==2&&undoSnap&&!undoUsed&&!isCPU();
     el.innerHTML=(p.tiles.length?`${isCPU()?"computer is thinking… ":"tap a tile to play "}<span class="modval" style="color:${mc};text-shadow:0 0 8px ${mc}">${l}</span>`:"no cards")+`<br/>${canUndo?'<button class="restart-btn undo" onclick="undo()">undo</button> ':''}<button class="restart-btn" onclick="showMenu()">menu</button>`;
   }
   document.getElementById("maxlabel").textContent="MAX "+maxN;
@@ -337,7 +358,7 @@ async function handleClick(r,c,fromCPU){
   const ci=turn%2,player=players[ci];
   if(!player.tiles.length)return;
   const myGen=gen,w=async ms=>{await sleep(ms);if(myGen!==gen)throw"stale";},settle=async cap=>{await animDone(cap);if(myGen!==gen)throw"stale";};
-  if(mode===1&&!fromCPU&&!undoUsed)undoSnap=JSON.stringify({grid,maxN,turn,players});
+  if(mode!==2&&!fromCPU&&!undoUsed)undoSnap=JSON.stringify({grid,maxN,turn,players});
   busy=true;
   try{
   const card=player.tiles[0];
@@ -386,22 +407,23 @@ async function handleClick(r,c,fromCPU){
   if(isCPU())cpuMove();
 }
 // Saved game: written after every finished move, so leaving (or closing the app) never loses your game
-function saveState(){try{localStorage.setItem('mt_game',JSON.stringify({mode,grid,maxN,turn,players,undoSnap,undoUsed,gameDiff,gameLen}));}catch(e){}}
+function saveState(){try{localStorage.setItem('mt_game',JSON.stringify({mode,grid,maxN,turn,players,undoSnap,undoUsed,gameDiff,gameLen,arenaI}));}catch(e){}}
 function loadState(){try{return JSON.parse(localStorage.getItem('mt_game'));}catch(e){return null;}}
 function clearState(){try{localStorage.removeItem('mt_game');}catch(e){}}
 function continueGame(){
   const g=loadState();if(!g)return showMenu();
-  ({mode,grid,maxN,turn,players,undoSnap,undoUsed,gameDiff,gameLen}=g);
+  ({mode,grid,maxN,turn,players,undoSnap,undoUsed,gameDiff,gameLen}=g);arenaI=g.arenaI||0;
   players.forEach(p=>p.tiles=p.tiles.map(t=>t==='bomb'?'x2':t));
   gameOver=false;busy=false;gen++;
   hideAll();renderPlayers();renderGrid();renderHint();
   if(isCPU())cpuMove();
 }
-function restartGame(){const g=loadState();if(g){S.diff=g.gameDiff;S.length=g.gameLen;}startGame(g?g.mode:mode);}
+function restartGame(){const g=loadState();if(g){if(g.mode!==3)S.diff=g.gameDiff;S.length=g.gameLen;arenaI=g.arenaI||0;}startGame(g?g.mode:mode);}
 function finishGame(){
   const w=winnerName();
   if(mode===1){ST.best1p=Math.max(ST.best1p,players[0].score);if(w==="YOU")ST[gameDiff][0]++;else if(w==="CPU")ST[gameDiff][1]++;save('mg_stats',ST);}
-  if(mode===1&&w==="CPU")sfx.lose();else sfx.win();
+  if(mode===3){const r=AR.rec[arenaI]||[0,0];if(w==="YOU"){r[0]++;AR.open=Math.max(AR.open,Math.min(RIVALS.length,arenaI+2));if(arenaI===RIVALS.length-1)AR.champ=true;}else if(w!=="Tie")r[1]++;AR.rec[arenaI]=r;save('mt_arena',AR);}
+  if(mode!==2&&w!=="YOU"&&w!=="Tie")sfx.lose();else sfx.win();
 }
 function undo(){
   if(busy||!undoSnap||undoUsed||gameOver)return;
@@ -422,9 +444,20 @@ function simMove(g0,r,c,card,mx){
 }
 // ctx (Expert in HIGHEST TILE mode): {mine, opp} best tiles, so the computer chases the tile it must beat.
 // ctx.look: also checks the other player's best reply, so it doesn't hand them a bigger tile.
-function evalMove(g0,r,c,card,mx,ctx){
-  const m=simMove(g0,r,c,card,mx);
-  if(!(ctx&&S.winBy==='tile'))return m.pts+m.n*25+m.best*(S.winBy==='tile'?60:15);
+// Arena personality: small extra weight on top of the normal move score (st = rival style)
+function pairsLeft(g){let n=0;for(let r=0;r<GS;r++)for(let c=0;c<GS;c++){const v=g[r][c];if(!v)continue;if(c+1<GS&&g[r][c+1]===v)n++;if(r+1<GS&&g[r+1][c]===v)n++;}return n;}
+function persona(m,st){switch(st){
+ case'grab':return m.n?40:0;
+ case'steady':return m.n===1?25:0;
+ case'block':return -pairsLeft(m.g)*12;
+ case'combo':return m.n*45;
+ case'careful':return -pairsLeft(m.g)*6;
+ case'hunter':return m.best*35;
+ case'all':return m.n*15+m.best*15-pairsLeft(m.g)*5;
+ case'hunterblock':return m.best*35-pairsLeft(m.g)*10;}return 0;}
+function evalMove(g0,r,c,card,mx,ctx,st){
+  const m=simMove(g0,r,c,card,mx),pb=st?persona(m,st):0;
+  if(!(ctx&&S.winBy==='tile'))return m.pts+m.n*25+m.best*(S.winBy==='tile'?60:15)+pb;
   const mine=Math.max(ctx.mine,m.best);
   let v=(m.best>ctx.opp?100000:0)+(m.best>ctx.mine?20000:0)+mine*3000+m.pts*0.05;
   if(ctx.look){ // the other player's likely cards, weighted like randCard
@@ -434,7 +467,7 @@ function evalMove(g0,r,c,card,mx,ctx){
       const theirs=Math.max(ctx.opp,top);if(theirs>mine)risk+=(w[k]/tot/2)*(50000+(theirs-mine)*20000);}
     v-=risk;
   }
-  return v;
+  return v+pb;
 }
 
 async function cpuMove(){
@@ -442,11 +475,12 @@ async function cpuMove(){
   if(my!==gen||!isCPU()||busy)return;
   const card=players[1].tiles[0],opts=[];
   const ctx=gameDiff==='expert'?{mine:players[1].bestTile,opp:players[0].bestTile,look:true}:null;
-  for(let r=0;r<GS;r++)for(let c=0;c<GS;c++)if(grid[r][c])opts.push({r,c,s:evalMove(grid,r,c,card,maxN,ctx)+Math.random()*5});
+  const rv=mode===3?RIVALS[arenaI]:null;
+  for(let r=0;r<GS;r++)for(let c=0;c<GS;c++)if(grid[r][c])opts.push({r,c,s:evalMove(grid,r,c,card,maxN,ctx,rv&&rv.style)+Math.random()*5});
   opts.sort((a,b)=>b.s-a.s);
   const any=n=>opts[Math.floor(Math.random()*Math.min(n,opts.length))];
   let pick=opts[0];
-  if(gameDiff==='hard'&&opts.length>1&&Math.random()<.25)pick=opts[1+Math.floor(Math.random()*Math.min(2,opts.length-1))]; // hard: a lesser move about 1 in 4
+  if(gameDiff==='hard'&&opts.length>1&&Math.random()<(rv&&rv.slop!=null?rv.slop:.25))pick=opts[1+Math.floor(Math.random()*Math.min(2,opts.length-1))]; // hard: a lesser move about 1 in 4
   if(gameDiff==='medium')pick=any(3);
   if(gameDiff==='easy'){const m=opts.filter(o=>o.s>20);pick=m.length&&(players[1].tiles.length<=2||Math.random()<.55)?m[m.length-1-Math.floor(Math.random()*Math.ceil(m.length/2))]:any(opts.length);} // easy: weakest merges, so it keeps earning cards
   markK=pick.r*GS+pick.c;drawBoard(); // show the computer's pick
@@ -464,19 +498,34 @@ function installBtn(){if(!isWeb()||isInstalled())return"";if(instEvt)return`<but
 async function doInstall(){if(!instEvt)return;instEvt.prompt();try{await instEvt.userChoice;}catch(e){}instEvt=null;if(!document.getElementById('menu').hidden)showMenu();}
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;const m=document.getElementById('menu');if(m&&!m.hidden)showMenu();});
 if(isWeb()&&'serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
-function hideAll(){for(const id of["menu","how","settings"])document.getElementById(id).hidden=true;}
+function hideAll(){for(const id of["menu","how","settings","arena"])document.getElementById(id).hidden=true;}
 function chip(k,v,label){return`<button class="chip${S[k]===v?" on":""}" data-k="${k}" data-v='${JSON.stringify(v)}'>${label}</button>`;}
 function showMenu(){
   gen++;busy=false;hideAll();document.querySelectorAll(".score-pop,.callout").forEach(e=>e.remove());const d=S.diff,rec=ST[d]||[0,0],el=document.getElementById("menu");el.hidden=false;
-  const sv=loadState(),svTxt=sv?(sv.mode===1?"YOU vs COMPUTER ("+sv.gameDiff.toUpperCase()+")":"2 PLAYERS")+" · "+sv.players.map(p=>p.score.toLocaleString()).join(" – "):"";
+  const sv=loadState(),svTxt=sv?(sv.mode===3?"ARENA vs "+(RIVALS[sv.arenaI||0]||RIVALS[0]).name:sv.mode===1?"YOU vs COMPUTER ("+sv.gameDiff.toUpperCase()+")":"2 PLAYERS")+" · "+sv.players.map(p=>p.score.toLocaleString()).join(" – "):"";
   el.innerHTML=`<h2>MERGE TITANS</h2>
   ${sv?`<button class="big cont" onclick="continueGame()">CONTINUE<div class="sub">${svTxt}</div></button><button class="small" onclick="restartGame()">RESTART THIS GAME</button><div class="sub newnote">or start a new game:</div>`:""}
   <button class="big" onclick="startGame(1)">1 PLAYER<div class="sub">YOU vs COMPUTER</div></button>
   <div class="srow">${chip('diff','easy','EASY')}${chip('diff','medium','MEDIUM')}${chip('diff','hard','HARD')}${chip('diff','expert','EXPERT')}</div>
+  <button class="big arena" onclick="showArena()">ARENA<div class="sub">${AR.champ?"CHAMPION · REMATCH ANY RIVAL":"RIVAL "+AR.open+" OF "+RIVALS.length+": "+RIVALS[AR.open-1].name}</div></button>
   <button class="big p2" onclick="startGame(2)">2 PLAYERS<div class="sub">PASS THE PHONE</div></button>
   <div class="srow"><button class="small" onclick="showHow()">HOW TO PLAY</button><button class="small" onclick="showSettings()">SETTINGS</button></div>
   ${installBtn()}
   <div class="stats">BEST SCORE ${ST.best1p.toLocaleString()}<br/>vs CPU (${d.toUpperCase()}): ${rec[0]} WIN${rec[0]===1?'':'S'} · ${rec[1]} LOSS${rec[1]===1?'':'ES'}</div>`;
+}
+function rivalPic(R,locked){return locked?'<div class="pic">🔒</div>':R.img?`<img class="pic" src="${R.img}" alt="">`:`<div class="pic" style="background:${R.col}">${R.name.split(' ').map(w=>w[0]).join('')}</div>`;}
+function showArena(){
+  hideAll();const el=document.getElementById("arena");el.hidden=false;
+  el.innerHTML=`<h2>ARENA</h2><div class="arena-note">Beat each rival to unlock the next.<br/>Win by ${S.winBy==='score'?'score':'highest tile'} (change it in Settings).</div><div class="rivals">`+RIVALS.map((R,i)=>{
+    const locked=i>=AR.open,rec=AR.rec[i]||[0,0],next=i===AR.open-1&&!AR.champ;
+    return`<button class="rival${locked?" locked":""}${next?" next":""}" ${locked?"disabled":`onclick="startArena(${i})"`}>${rivalPic(R,locked)}<div><div class="rn">${i+1}. ${R.name}</div><div class="rl">${R.lvl}<br/>${locked?"LOCKED":"WINS "+rec[0]+" · LOSSES "+rec[1]}</div></div></button>`;}).join("")+
+  `</div><button class="small" onclick="showMenu()">BACK</button>`;
+}
+function startArena(i){if(i<0||i>=AR.open||i>=RIVALS.length)return;arenaI=i;startGame(3);}
+function arenaEnd(w){
+  const nx=arenaI+1,won=w==="YOU";
+  const msg=won?(arenaI===RIVALS.length-1?'<div class="gameover-scores">👑 YOU BEAT THE CHAMPION</div>':`<div class="gameover-scores">UNLOCKED: ${RIVALS[nx].name}</div>`):"";
+  return msg+(won&&nx<RIVALS.length?`<button class="play-again" onclick="startArena(${nx})">NEXT: ${RIVALS[nx].name}</button><br/>`:`<button class="play-again" onclick="startArena(arenaI)">REMATCH</button><br/>`)+`<button class="restart-btn" onclick="showArena()">arena</button> <button class="restart-btn" onclick="showMenu()">menu</button>`;
 }
 function showSettings(){
   hideAll();const el=document.getElementById("settings");el.hidden=false;
@@ -499,13 +548,13 @@ function showHow(){
   <p><b>Cards:</b> they start at +1 to +3 and −1 to −3. As the board's numbers climb, ±1 cards get rarer, ±3 get more common, and bigger cards start showing up: ±4 once a 9 is made, ±5 at 11, ±6 at 13, ±7 at 15. Cards never go past 7, the highest starting number.</p><p><b>4.</b> Every merge earns you a new card. When one player runs out of cards, the other keeps going only until they pass that player's score; then the game ends. If they run out first, the player who ran out wins. No game runs longer than 3 times its starting cards.</p>
   <p><b>5.</b> Bigger groups and higher numbers score more. Most points wins (switch to highest tile in Settings).</p>
   <p><b style="color:#FFD23F">POWER CARDS:</b> <b style="color:#E040FB">×2</b> doubles a tile.</p>
-  <p><b style="color:#FFD23F">UNDO:</b> In 1-player games you get one undo per game.</p></div>
+  <p><b style="color:#FFD23F">UNDO:</b> In games against the computer you get one undo per game.</p><p><b style="color:#FFD23F">ARENA:</b> Climb a ladder of 8 rivals, from Medium up to the champion, Red Tide. Beat one to unlock the next. You can rematch any rival you've unlocked.</p></div>
   <button class="small" onclick="showMenu()">BACK</button>`;
 }
 document.addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;S[b.dataset.k]=JSON.parse(b.dataset.v);save('mg_settings',S);sfx.tap();if(!document.getElementById("settings").hidden)showSettings();else showMenu();});
 function startGame(m,noSave){
-  mode=m;gameLen=S.length;gameDiff=S.diff;grid=makeGrid();maxN=START_MAX;turn=0;busy=false;gameOver=false;undoSnap=null;undoUsed=false;gen++;
-  const n=m===1?["YOU","CPU"]:["P1","P2"];
+  mode=m;gameLen=S.length;gameDiff=m===3?RIVALS[arenaI].diff:S.diff;grid=makeGrid();maxN=START_MAX;turn=0;busy=false;gameOver=false;undoSnap=null;undoUsed=false;gen++;
+  const n=m===3?["YOU",RIVALS[arenaI].name]:m===1?["YOU","CPU"]:["P1","P2"];
   players=n.map(name=>({name,score:0,tiles:newHand(),bestTile:0}));
   if(!noSave)saveState();
   hideAll();renderPlayers();renderGrid();renderHint();
