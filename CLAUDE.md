@@ -9,6 +9,8 @@ Merge-number battle game: APK + browser version (Cloudflare Worker `merge-titans
 - #cpu → `index.html`: grep `simMove`, `evalMove`, `cpuMove`
 - #board → `index.html`: grep `drawBoard`, `mergeOnce`, `refill`
 - #tests → `tests/run-tests.js` (Playwright; set PW_CHROME to a local Chrome if needed)
+- #arena → `ARENA.md` (blueprint, Phases 1-3) + `art/arena/`
+- #gaps → `GAPS.md`
 - #hist → `NOTES.md`: grep by date or word, never read whole
 
 ## Rules
@@ -25,4 +27,4 @@ Merge-number battle game: APK + browser version (Cloudflare Worker `merge-titans
 - Notes-only (.md) commits don't run Actions.
 
 ## Next
-- (Raven to fill in)
+- Arena mode: build Phase 1 from `ARENA.md`.
