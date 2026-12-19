@@ -195,7 +195,7 @@ const path = require('path');
     t('tile roll is about 50/50 over 1000 tries (' + th + ')', th > 430 && th < 570);
     t('every rival has a tile style', RIVALS.every(R => TSTYLE[R.tiles]));
     let draws = true, cont = true, minC = 99;
-    for (const st of Object.keys(TSTYLE)) for (let v = 1; v <= 20; v++) {
+    for (const st of Object.keys(TSTYLE)) for (let v = 1; v <= 20; v++) { if (st === 'tide') { const cv = tileImage(v, st); if (!cv || !cv.width) draws = false; continue; } // Red Tide = Raven's art as she made it (her call, 2026-12-18), so no contrast check
       const cv = tileImage(v, st); if (!cv || !cv.width) { draws = false; continue; }
       const c = contrast(numColor(st), styleFill(st, v)); minC = Math.min(minC, c); if (c < 7) cont = false;
       const d = cv.getContext('2d').getImageData(...(TSTYLE[st].spot ? [Math.round((PAD + CELL * TSTYLE[st].spot[0]) * DPR), Math.round((PAD + CELL * TSTYLE[st].spot[1]) * DPR)] : [Math.round((PAD + TSTYLE[st].rim + 6) * DPR), Math.round((PAD + CELL / 2) * DPR)]), 1, 1).data;
@@ -208,6 +208,8 @@ const path = require('path');
     { const keep = S.tiles; S.tiles = 'gold'; startGame(1, true); t('BLACK & GOLD setting: your board uses gold tiles', bStyle === 'gold'); S.tiles = 'classic'; startGame(1, true); t('CLASSIC setting: your normal tiles', bStyle === null); S.tiles = keep; }
     showSettings(); t('settings has YOUR TILES with BLACK & GOLD', /YOUR TILES/.test(document.getElementById('settings').innerText) && /BLACK & GOLD/.test(document.getElementById('settings').innerText));
     t('Red Tide tiles use the plate from Raven\'s picture', PLATE.complete && PLATE.naturalWidth === 192);
+    t('Red Tide tile set loaded: 30 art tiles', TIDE_SHEET.complete && TIDE_SHEET.naturalWidth === 30 * 90 && TIDE_SHEET.naturalHeight === 132);
+    t('Red Tide tiles above 30 still draw', tileImage(31, 'tide').width > 0);
     t('styled tiles differ from your tiles', tileImage(5, 'tide').toDataURL() !== tileImage(5, null).toDataURL());
     // spin sets the board to the rival's tiles or yours
     AR.open = 8; const real = rollTiles;

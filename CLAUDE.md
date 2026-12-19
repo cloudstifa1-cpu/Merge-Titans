@@ -17,7 +17,7 @@ Merge-number battle game: APK + browser version (Cloudflare Worker `merge-titans
 ## Rules
 - Add features, never remove existing ones (unless Raven says so). Every feature gets tests.
 - Edit only what needs changing; don't read whole files. History is in `NOTES.md`: grep it, don't read it whole.
-- Text bright, high contrast. No neon, no red, no dark purple.
+- Text bright, high contrast. No neon, no red, no dark purple. Exception: Raven's own art tiles (Red Tide set) are used exactly as she made them — her call, 2026-12-18.
 - **Don't redo 3D-heavy/neon/GPU tricks:** they crashed Raven's phone on 2026-12-12. The board is one 2D canvas (`drawBoard`).
 - Built-in AI assistant. No passwords or paid services without warning Raven first.
 - Repo is private (Raven's choice). Keep it that way.
