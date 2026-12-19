@@ -13,7 +13,7 @@ rng=np.random.default_rng(5)
 tex=cv2.GaussianBlur(rng.normal(0,1,(H,W)).astype(np.float32),(0,0),1.2)
 blank=np.clip(blank.astype(np.float32)+(tex*5)[...,None]*(cv2.GaussianBlur(m,(21,21),0)[...,None]/255),0,255)
 font=ImageFont.truetype('/tmp/fnt/gelasio-bold.ttf',200)
-def render(n,cx=132,cy=152):
+def render(n,want_mask=False,cx=132,cy=152):
     s=str(n); size=235 if len(s)==1 else 165
     f=ImageFont.truetype('/tmp/fnt/gelasio-bold.ttf',size)
     pim=Image.new('L',(W*4,H*4),0);d=ImageDraw.Draw(pim)
@@ -44,6 +44,7 @@ def render(n,cx=132,cy=152):
     ao=cv2.GaussianBlur(a,(0,0),2)
     base=base*(1-.25*(ao*(1-a))[...,None])
     out=base*(1-a[...,None])+col*a[...,None]
-    return np.clip(out,0,255).astype(np.uint8)
+    out=np.clip(out,0,255).astype(np.uint8)
+    return (out,a) if want_mask else out
 if __name__=='__main__':
     t=render(1); cv2.imwrite('/tmp/rt/cmp.png',cv2.resize(np.hstack([P1,t,render(7),render(12)]),None,fx=1.4,fy=1.4))
