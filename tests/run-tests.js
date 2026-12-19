@@ -198,7 +198,7 @@ const path = require('path');
     for (const st of Object.keys(TSTYLE)) for (let v = 1; v <= 20; v++) {
       const cv = tileImage(v, st); if (!cv || !cv.width) { draws = false; continue; }
       const c = contrast(numColor(st), styleFill(st, v)); minC = Math.min(minC, c); if (c < 7) cont = false;
-      const d = cv.getContext('2d').getImageData(Math.round((PAD + TSTYLE[st].rim + 6) * DPR), Math.round((PAD + CELL / 2) * DPR), 1, 1).data;
+      const d = cv.getContext('2d').getImageData(...(TSTYLE[st].spot ? [Math.round((PAD + CELL * TSTYLE[st].spot[0]) * DPR), Math.round((PAD + CELL * TSTYLE[st].spot[1]) * DPR)] : [Math.round((PAD + TSTYLE[st].rim + 6) * DPR), Math.round((PAD + CELL / 2) * DPR)]), 1, 1).data;
       const hx = '#' + [d[0], d[1], d[2]].map(x => x.toString(16).padStart(2, '0')).join('');
       if (d[3] < 200) draws = false; if (contrast(numColor(st), hx) < 7) cont = false;
     }
@@ -207,6 +207,7 @@ const path = require('path');
     t('numbers are bright cream or gold, never red', NUMCOL === '#FFF6E0' && numColor('gold') === '#E2B44E');
     { const keep = S.tiles; S.tiles = 'gold'; startGame(1, true); t('BLACK & GOLD setting: your board uses gold tiles', bStyle === 'gold'); S.tiles = 'classic'; startGame(1, true); t('CLASSIC setting: your normal tiles', bStyle === null); S.tiles = keep; }
     showSettings(); t('settings has YOUR TILES with BLACK & GOLD', /YOUR TILES/.test(document.getElementById('settings').innerText) && /BLACK & GOLD/.test(document.getElementById('settings').innerText));
+    t('Red Tide tiles use the plate from Raven\'s picture', PLATE.complete && PLATE.naturalWidth === 192);
     t('styled tiles differ from your tiles', tileImage(5, 'tide').toDataURL() !== tileImage(5, null).toDataURL());
     // spin sets the board to the rival's tiles or yours
     AR.open = 8; const real = rollTiles;
@@ -320,6 +321,7 @@ const path = require('path');
     results.push(['manifest: standalone, 512 icon', m.display === 'standalone' && m.icons.some(i => i.sizes === '512x512')]);
     const sw = fs.readFileSync(R('sw.js'), 'utf8');
     results.push(['Red Tide portrait ships (web cache + APK)', fs.existsSync(R('art/arena/red-tide-portrait.jpg')) && sw.includes('art/arena/red-tide-portrait.jpg') && fs.readFileSync(R('android/build.sh'), 'utf8').includes('red-tide-portrait.jpg')]);
+    results.push(['Red Tide plate ships (web cache + APK)', fs.existsSync(R('art/arena/red-tide-plate.jpg')) && sw.includes('art/arena/red-tide-plate.jpg') && fs.readFileSync(R('android/build.sh'), 'utf8').includes('red-tide-plate.jpg')]);
     results.push(['offline cache has page, icon, fonts', ['index.html', 'icon.png', 'manifest.json'].every(f => sw.includes(f)) && fs.readdirSync(R('fonts')).every(f => sw.includes(f))]);
     const ig = fs.readFileSync(R('.assetsignore'), 'utf8');
     results.push(['Cloudflare never serves keys, tests, android code', ['android', '.git', 'tests', '*.jks'].every(x => ig.split('\n').includes(x))]);

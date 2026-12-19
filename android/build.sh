@@ -2,7 +2,7 @@
 # Builds Merge Grid APK. Usage: ANDROID_SDK=/path/to/sdk KEYSTORE=key.jks KSPASS=pass ./build.sh
 set -e; cd "$(dirname "$0")"; BT=$ANDROID_SDK/build-tools/35.0.0; JAR=$ANDROID_SDK/platforms/android-34/android.jar
 rm -rf build && mkdir -p build/classes build/assets/fonts
-cp ../index.html ../manifest.json ../icon.png build/assets/; cp ../fonts/*.woff2 build/assets/fonts/; mkdir -p build/assets/art/arena; cp ../art/arena/red-tide-portrait.jpg build/assets/art/arena/
+cp ../index.html ../manifest.json ../icon.png build/assets/; cp ../fonts/*.woff2 build/assets/fonts/; mkdir -p build/assets/art/arena; cp ../art/arena/red-tide-portrait.jpg ../art/arena/red-tide-plate.jpg build/assets/art/arena/
 $BT/aapt2 compile --dir res -o build/res.zip
 $BT/aapt2 link -o build/base.apk -I $JAR --manifest AndroidManifest.xml -A build/assets --java build/gen build/res.zip --min-sdk-version 21 --target-sdk-version 34
 javac --release 8 -cp $JAR -d build/classes build/gen/com/ravens/mergegrid/R.java src/com/ravens/mergegrid/*.java

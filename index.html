@@ -171,9 +171,24 @@ const TSTYLE={
  saint:{base:'#16181c',mix:.2,r:18,rim:3,trim:'#E8E8F0',motif:'halo'},
  mire:{base:'#0f1c1c',mix:.22,r:10,rim:4,motif:'fang'},
  iron:{base:'#15171a',mix:.2,r:3,rim:4,trim:'#9AA3AD',motif:'rivets'},
- tide:{base:'#36101a',mix:.14,r:4,rim:3,trim:'#B08A6A',motif:'candle',font:"Georgia,'Times New Roman',serif"},
+ tide:{base:'#36101a',mix:.14,r:4,rim:3,trim:'#B08A6A',motif:'candle',font:"Georgia,'Times New Roman',serif",num:'rose',spot:[.32,.74]},
  gold:{base:'#0b0b0d',mix:0,r:3,rim:2,motif:'damask',font:"Georgia,'Times New Roman',serif",num:'gold'}};
-function numColor(st){return TSTYLE[st]&&TSTYLE[st].num==='gold'?'#E2B44E':NUMCOL;}
+function numColor(st){const n=TSTYLE[st]&&TSTYLE[st].num;return n==='gold'?'#E2B44E':n==='rose'?'#D8B4AC':NUMCOL;}
+// Red Tide plate: cut from Raven's picture (art/arena/red-tide-tiles-ref2.png), number area cleared, drawn under a raised serif number
+const PLATE=new Image();PLATE.onload=()=>{tileImg={};try{if(bc)drawBoard();}catch(e){}};PLATE.src='art/arena/red-tide-plate.jpg';
+function plateTile(v,acc){
+  const cv=document.createElement("canvas");cv.width=cv.height=Math.round(TS*DPR);const g=cv.getContext("2d");g.scale(DPR,DPR);
+  const x=PAD,y=PAD,w=CELL,R=4,cx=x+w/2,cy=y+w/2+2;
+  g.save();g.shadowColor="rgba(0,0,0,.6)";g.shadowBlur=6;g.shadowOffsetY=3;rrect(g,x,y,w,w,R);g.fillStyle="#1a0b0e";g.fill();g.restore();
+  g.save();rrect(g,x,y,w,w,R);g.clip();g.drawImage(PLATE,x,y,w,w);g.restore();
+  rrect(g,x+1,y+1,w-2,w-2,R);g.lineWidth=2;g.strokeStyle=acc;g.stroke();
+  const fs=v>=10?26:34;g.font=`bold ${fs}px Georgia,'Times New Roman',serif`;g.textAlign="center";g.textBaseline="middle";g.lineJoin="round";
+  g.save();g.shadowColor="rgba(0,0,0,.85)";g.shadowBlur=4;g.shadowOffsetX=1.5;g.shadowOffsetY=2.5;g.fillStyle="#1a0a0c";g.fillText(String(v),cx,cy);g.restore();
+  g.lineWidth=3;g.strokeStyle="#140709";g.strokeText(String(v),cx,cy);
+  const gg=g.createLinearGradient(0,cy-fs/2,0,cy+fs/2);gg.addColorStop(0,"#F4DDD6");gg.addColorStop(.5,"#D8B4AC");gg.addColorStop(.78,"#B88C86");gg.addColorStop(1,"#E8CCC4");g.fillStyle=gg;g.fillText(String(v),cx,cy);
+  g.lineWidth=.9;g.strokeStyle="rgba(255,236,230,.55)";g.strokeText(String(v),cx-.6,cy-.6);
+  return cv;
+}
 function myTiles(){return S.tiles&&S.tiles!=='classic'&&TSTYLE[S.tiles]?S.tiles:null;}
 const NUMCOL='#FFF6E0';
 function hexRGB(h){const n=parseInt(h.slice(1),16);return[n>>16&255,n>>8&255,n&255];}
@@ -279,6 +294,7 @@ function tileImage(v,st=bStyle){
   return tileImg[key]=cv;
 }
 function styledTile(v,st){
+  if(st==='tide'&&PLATE.complete&&PLATE.naturalWidth)return plateTile(v,gp(v).bg);
   const T=TSTYLE[st],acc=gp(v).bg,cv=document.createElement("canvas");cv.width=cv.height=Math.round(TS*DPR);const g=cv.getContext("2d");g.scale(DPR,DPR);
   const x=PAD,y=PAD,w=CELL,R=T.r;
   g.save();g.shadowColor="rgba(0,0,0,.5)";g.shadowBlur=6;g.shadowOffsetY=2;rrect(g,x,y,w,w,R);g.fillStyle=styleFill(st,v);g.fill();g.restore();
