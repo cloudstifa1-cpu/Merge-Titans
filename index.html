@@ -36,6 +36,8 @@
     .hbox{display:flex;gap:6px;padding:4px;border-radius:12px;border:2px solid rgba(125,249,255,.35);}
     .hbox.on{border-color:#7DF9FF;box-shadow:0 0 10px #7DF9FF88;}
     .harrow{margin-left:10px;color:#fff;font-size:18px;}
+    .htile.ah{width:25px;height:25px;font-size:12px;border-radius:7px;}.htile.sel{outline:3px solid #FFD23F;outline-offset:1px;}.htile.pick{cursor:pointer;}
+    .hbox.ah{gap:4px;padding:3px;}.hhide{margin-left:3px;color:#fff;font-size:11px;white-space:nowrap;}.hhide b{font-size:16px;}
     .hcount{margin-left:8px;color:#fff;font-size:22px;font-weight:900;text-shadow:0 0 6px #7DF9FF88;}
     @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.55;}}
     .grid-wrap{padding:10px;border-radius:18px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.06);box-shadow:0 20px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.05);position:relative;overflow:hidden;}
@@ -146,7 +148,15 @@ const PAL={0:{bg:"#111122",glow:"transparent",text:"#222244"},1:{bg:"#FF3CAC",gl
 const MC={"+1":"#3BFF73","-1":"#FF6B35","+2":"#00D4FF","-2":"#FF3CAC","+3":"#FFD23F","-3":"#FF9500","+4":"#B3FFF0","-4":"#E040FB","+5":"#3BFF73","-5":"#FFD23F","+6":"#00D4FF","-6":"#FF6B35","+7":"#B3FFF0","-7":"#FF3CAC","×2":"#E040FB"} // board tile colors only, no red (Raven);
 function gp(v){return PAL[Math.min(v,10)]||PAL[10];}
 // Hand: next 2 cards in a box (glows on your turn), then an arrow pointing back at them and how many cards are left
-function handHTML(p,a){if(!p.tiles.length)return"";const cards=p.tiles.slice(0,2).map(t=>{const l=cl(t),mc=MC[l]||"#fff";return`<div class="htile" style="border:2px solid ${mc};color:${mc};background:${mc}14;">${l}</div>`;}).join("");return`<div class="hbox${a?" on":""}">${cards}</div><span class="harrow">◀</span><span class="hcount">${p.tiles.length}</span>`;}
+// Arena hand (2026-12-19): 7 cards, the first 4 are face up and you pick which one to play, the other 3 are face down.
+const VISIBLE=4;
+function selIdx(p){return mode===3?Math.max(0,Math.min(p.sel||0,p.tiles.length-1)):0;}
+function curCard(p){return p.tiles[selIdx(p)];}
+function arenaHand(p,a,i){const si=selIdx(p),vis=p.tiles.slice(0,VISIBLE),hid=Math.max(0,p.tiles.length-VISIBLE);
+  const cards=vis.map((t,k)=>{const l=cl(t),mc=MC[l]||"#fff",on=k===si,can=i===0&&a;return`<div class="htile ah${on?" sel":""}${can?" pick":""}" ${can?`onclick="selectCard(${k})"`:""} style="border:2px solid ${mc};color:${mc};background:${mc}${on?"33":"14"};">${l}</div>`;}).join("");
+  return`<div class="hbox ah${a?" on":""}">${cards}</div>${hid?`<span class="hhide" title="face-down cards">▸ <b>${hid}</b></span>`:""}`;}
+function selectCard(k){if(mode!==3||gameOver||busy||isCPU()||turn%2!==0)return;const p=players[0];if(k<0||k>=Math.min(VISIBLE,p.tiles.length))return;p.sel=k;sfx.tap();renderPlayers();renderHint();}
+function handHTML(p,a,i){if(!p.tiles.length)return"";if(mode===3)return arenaHand(p,a,i);const cards=p.tiles.slice(0,2).map(t=>{const l=cl(t),mc=MC[l]||"#fff";return`<div class="htile" style="border:2px solid ${mc};color:${mc};background:${mc}14;">${l}</div>`;}).join("");return`<div class="hbox${a?" on":""}">${cards}</div><span class="harrow">◀</span><span class="hcount">${p.tiles.length}</span>`;}
 function cl(t){return t==='x2'?'×2':(t>0?'+'+t:''+t);}
 function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
 function load(k,d){try{return Object.assign({},d,JSON.parse(localStorage.getItem(k)||'{}'));}catch(e){return Object.assign({},d);}}
@@ -426,7 +436,7 @@ function renderGrid(mergeKeys=null,winKeys=null,fallingKeys=null,dropKeys=null){
 function renderPlayers(){
   document.getElementById("players").innerHTML=players.map((p,i)=>{
     const a=i===(turn%2)&&!gameOver;
-    const th=handHTML(p,a);
+    const th=handHTML(p,a,i);
     return`<div class="player ${a?"active":"inactive"}"><div class="phead"><span class="pname">${mode===3&&i===1?rivalPic(RIVALS[arenaI]).replace('class="pic"','class="pic ppic"'):""}${p.name}${a?" ▶":""}</span><span class="pbest">BEST ${p.bestTile}</span></div><div class="pscore">${p.score.toLocaleString()}</div>${mode===3&&p.sp?`<div class="spb">⚡ ${p.sp}${p.spUsed?" · USED":p.dbl?" · ×2 NEXT":""}</div>`:""}<div class="hand">${th}${!p.tiles.length?'<span style="font-size:10px;color:#ffffffbb">empty</span>':""}</div></div>`;
   }).join("");
 }
@@ -447,7 +457,7 @@ function renderHint(){
     const w=winnerName();
     el.innerHTML=`<div><div class="gameover-title">${w==="Tie"?"🤝 TIE":w==="YOU"?"🏆 YOU WIN":"🏆 "+w+" WINS"}</div><div class="gameover-scores">${players.map(p=>p.name+" "+p.score.toLocaleString()).join(" | ")}</div><div class="gameover-scores">won by ${S.winBy==='score'?'score':'highest tile'}</div>${mode===3?arenaEnd(w):`<button class="play-again" onclick="startGame(mode)">PLAY AGAIN</button><br/><button class="restart-btn" onclick="showMenu()">menu</button>`}</div>`;
   }else{
-    const m=p.tiles[0],l=m!=null?cl(m):"",mc=MC[l]||"#fff";
+    const m=curCard(p),l=m!=null?cl(m):"",mc=MC[l]||"#fff";
     const canUndo=(mode===1||(mode===3&&players[0].sp==='UNDO'&&!players[0].spUsed))&&undoSnap&&!undoUsed&&!isCPU()&&!spMode;
     el.innerHTML=(mode===3?`<div class="tnote">${bStyle===RIVALS[arenaI].tiles?RIVALS[arenaI].name+"'S TILES":"YOUR TILES"}</div>`:"")+(spMode?spText():p.tiles.length?`${isCPU()?"computer is thinking… ":"tap a tile to play "}<span class="modval" style="color:${mc};text-shadow:0 0 8px ${mc}">${l}</span>`:"no cards")+`<br/>${canUndo?'<button class="restart-btn undo" onclick="undo()">undo</button> ':''}${spBtn()}<button class="restart-btn" onclick="showMenu()">menu</button>`;
   }
@@ -648,7 +658,7 @@ async function handleClick(r,c,fromCPU,act){
   if(mode!==2&&!fromCPU&&!undoUsed)undoSnap=JSON.stringify({grid,maxN,turn,players,blockK});
   busy=true;
   try{
-  const card=player.tiles[0];
+  const si=selIdx(player),card=player.tiles[si];
   let curMax=maxN,pts=0,mergeCount=0,newBest=player.bestTile;
   if(card==='x2')sfx.power();else sfx.tap();
   grid=act?act.fn(grid):applyCard(grid,r,c,card,maxN);
@@ -685,7 +695,7 @@ async function handleClick(r,c,fromCPU,act){
   if(player.dbl&&pts>0)pts*=2;
   if(pts>0)showPop("+"+pts.toLocaleString()+(player.dbl?" (×2)":""));
   maxN=curMax;
-  players=players.map((p,i)=>{if(i!==ci)return p;const tn=(p.turns||0)+1,t=earnCards(act&&act.keep?p.tiles.slice():p.tiles.slice(1),mergeCount,tn);return{...p,score:p.score+pts,tiles:t,bestTile:newBest,turns:tn,dbl:false};});
+  players=players.map((p,i)=>{if(i!==ci)return p;const tn=(p.turns||0)+1,t=earnCards(act&&act.keep?p.tiles.slice():p.tiles.filter((_,j)=>j!==si),mergeCount,tn);return{...p,score:p.score+pts,tiles:t,bestTile:newBest,turns:tn,dbl:false,sel:0};});
   if(blockK&&blockK.who===ci)blockK=null;
   const wasOut=isOut(players[ci]);
   if(shouldEnd(players)){gameOver=true;finishGame();}
@@ -768,22 +778,24 @@ function evalMove(g0,r,c,card,mx,ctx,st){
 async function cpuMove(){
   const my=gen;await sleep(700);
   if(my!==gen||!isCPU()||busy)return;
-  const card=players[1].tiles[0],opts=[];
+  const hand=players[1].tiles,cards=mode===3?hand.slice(0,VISIBLE):[hand[0]],opts=[];
   const ctx=gameDiff==='expert'?{mine:players[1].bestTile,opp:players[0].bestTile,look:true}:null;
   const rv=mode===3?RIVALS[arenaI]:null;
-  for(let r=0;r<GS;r++)for(let c=0;c<GS;c++)if(grid[r][c]&&!(blockK&&blockK.who===1&&blockK.k===r*GS+c))opts.push({r,c,s:evalMove(grid,r,c,card,maxN,ctx,rv&&rv.style)+Math.random()*5});
+  const seen=new Set();cards.forEach((cv,ci)=>{if(seen.has(cv))return;seen.add(cv); // same value twice = same moves
+    for(let r=0;r<GS;r++)for(let c=0;c<GS;c++)if(grid[r][c]&&!(blockK&&blockK.who===1&&blockK.k===r*GS+c))opts.push({r,c,ci,s:evalMove(grid,r,c,cv,maxN,ctx,rv&&rv.style)+Math.random()*5});});
   opts.sort((a,b)=>b.s-a.s);
   const any=n=>opts[Math.floor(Math.random()*Math.min(n,opts.length))];
   let pick=opts[0];
   if(gameDiff==='hard'&&opts.length>1&&Math.random()<(rv&&rv.slop!=null?rv.slop:.25))pick=opts[1+Math.floor(Math.random()*Math.min(2,opts.length-1))]; // hard: a lesser move about 1 in 4
   if(gameDiff==='medium')pick=any(3);
   if(gameDiff==='easy'){const m=opts.filter(o=>o.s>20);pick=m.length&&(players[1].tiles.length<=2||Math.random()<.55)?m[m.length-1-Math.floor(Math.random()*Math.ceil(m.length/2))]:any(opts.length);} // easy: weakest merges, so it keeps earning cards
+  const card=cards[pick.ci||0];players[1].sel=mode===3?(pick.ci||0):0; // the face-up card it chose
   // Arena: the rival's special tile, decided with the same move check
   let act=null;
   if(rv&&!players[1].spUsed&&players[1].sp!=='UNDO'&&players[1].sp!=='BLOCK'){
     const sp=cpuSpecial(players[1].sp,grid,card,maxN,pick);
     if(sp){players[1].spUsed=true;showPop(rv.name+": "+players[1].sp,"callout");sfx.special();AM.say(rv.tiles,'special');
-      if(sp.kind==='REROLL'){players[1].tiles[0]=randCard(maxN);renderPlayers();await sleep(600);if(my!==gen)return;return cpuMove();}
+      if(sp.kind==='REROLL'){players[1].tiles[selIdx(players[1])]=randCard(maxN);renderPlayers();await sleep(600);if(my!==gen)return;return cpuMove();}
       if(sp.kind==='DOUBLE'){players[1].dbl=true;renderPlayers();}
       else{act=sp;pick={r:sp.r,c:sp.c};}}
   }
@@ -796,7 +808,7 @@ async function cpuMove(){
     const s=JSON.parse(snap);grid=s.grid;maxN=s.maxN;turn=s.turn;players=s.players;blockK=s.blockK||null;players[1].spUsed=true;
     showPop(rv.name+": UNDO","callout");renderPlayers();renderGrid();renderHint();saveState();return cpuMove();}
   if(players[1].sp==='BLOCK'&&!players[1].spUsed&&players[0].tiles.length){ // Glass Widow: locks your best tile for your next turn
-    const k=cpuBlock(grid,players[0].tiles[0],maxN);
+    const k=cpuBlock(grid,players[0].tiles.slice(0,VISIBLE),maxN); // only your face-up cards
     if(k>=0){players[1].spUsed=true;blockK={k,who:0};showPop(rv.name+": BLOCK","callout");saveState();renderPlayers();drawBoard();}}
 }
 // What a move is worth to the computer (same as the normal score check)
@@ -816,7 +828,7 @@ function cpuSpecial(sp,g,card,mx,pick){
   return best&&bv>nv+60?best:null;
 }
 // Which tile to lock: where the other player's next card would score most
-function cpuBlock(g,card,mx){let k=-1,bv=99;for(let r=0;r<GS;r++)for(let c=0;c<GS;c++)if(g[r][c]){const v=spVal(simMove(g,r,c,card,mx));if(v>bv){bv=v;k=r*GS+c;}}return k;}
+function cpuBlock(g,card,mx){const cs=Array.isArray(card)?card:[card];let k=-1,bv=99;for(let r=0;r<GS;r++)for(let c=0;c<GS;c++)if(g[r][c])for(const cv of cs){const v=spVal(simMove(g,r,c,cv,mx));if(v>bv){bv=v;k=r*GS+c;}}return k;}
 // Your special tile (Arena)
 function spBtn(){if(mode!==3||isCPU()||busy||gameOver||turn%2!==0)return"";const p=players[0];if(!p.sp||p.spUsed||p.sp==='UNDO')return"";
   return spMode?'<button class="restart-btn" onclick="cancelSp()">cancel</button> ':`<button class="restart-btn sp-btn" onclick="useSpecial()">⚡ ${p.sp}</button> `;}
@@ -826,7 +838,7 @@ function spText(){const k=spMode.kind;
 function useSpecial(){
   if(mode!==3||busy||gameOver||isCPU()||turn%2!==0)return;const p=players[0];if(!p.sp||p.spUsed)return;
   sfx.special();if(mode===3)AM.say(playerChar(),'special');
-  if(p.sp==='REROLL'){if(!p.tiles.length)return;p.spUsed=true;p.tiles[0]=randCard(maxN);showPop("REROLL","callout");}
+  if(p.sp==='REROLL'){if(!p.tiles.length)return;p.spUsed=true;p.tiles[selIdx(p)]=randCard(maxN);showPop("REROLL","callout");}
   else if(p.sp==='DOUBLE'){p.spUsed=true;p.dbl=true;showPop("NEXT MOVE ×2","callout");}
   else if(p.sp!=='UNDO'){spMode={kind:p.sp,card:null};selK=-1;}
   saveState();renderPlayers();renderHint();

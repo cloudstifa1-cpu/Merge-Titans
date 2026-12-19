@@ -361,6 +361,42 @@ const path = require('path');
     return out;
   });
   results.push(...gr);
+  // Arena hand (2026-12-19): 7 cards, 4 face up to choose from, 3 face down
+  const hand = await pg.evaluate(async () => {
+    const out = []; const t = (n, ok) => out.push([n, !!ok]); const tick = () => new Promise(r => setTimeout(r, 30));
+    const keepWin = S.winBy; S.winBy = 'score'; AR.open = 8;
+    startArena(0, 'UNDO'); await tick(); busy = false;
+    const panels = [...document.querySelectorAll('#players .player')];
+    t('both sides hold 7 cards', players[0].tiles.length === 7 && players[1].tiles.length === 7);
+    t('4 face-up cards on each side', panels.every(pp => pp.querySelectorAll('.htile.ah').length === 4));
+    t('3 face-down cards shown as a count', panels.every(pp => pp.querySelector('.hhide b') && pp.querySelector('.hhide b').textContent === '3'));
+    t('only your own cards can be tapped', panels[0].querySelectorAll('.htile.pick').length === 4 && panels[1].querySelectorAll('.htile.pick').length === 0);
+    players[0].tiles = [1, 2, 3, -1, 2, 1, -2]; players[0].sel = 0; renderPlayers(); renderHint();
+    selectCard(2); t('tapping a face-up card selects it', players[0].sel === 2 && document.querySelectorAll('#players .player')[0].querySelectorAll('.htile.ah')[2].classList.contains('sel') && /\+3/.test(document.getElementById('hint').innerText));
+    selectCard(5); t('a face-down card can\'t be chosen', players[0].sel === 2);
+    turn = 1; selectCard(0); t('no choosing on the rival\'s turn', players[0].sel === 2); turn = 0;
+    busy = true; selectCard(1); t('no choosing while a move is playing', players[0].sel === 2); busy = false;
+    grid = [[1,2,1,2,1],[2,1,2,1,2],[4,4,2,1,2],[1,2,1,2,1],[2,1,2,1,2]].map(r => [...r]); maxN = 7;
+    const real = AM.say; AM.say = () => false;
+    await handleClick(2, 2);
+    t('the chosen card (+3) is played', grid.flat().length === 25 && players[0].turns === 1);
+    t('the played card leaves the hand, the rest move up in order', players[0].tiles.slice(0, 6).join() === '1,2,-1,2,1,-2');
+    t('choice resets to the first card after a move', players[0].sel === 0);
+    // the rival only weighs its face-up cards
+    await tick(); gen++; turn = 1; busy = false; gameOver = false; players[1].tiles = [1, 1, 2, 2, 3, 3, -3]; players[1].spUsed = true; players[1].turns = 0;
+    const realEval = evalMove, used = new Set(); evalMove = function (g, r, c, card) { used.add(card); return realEval.apply(this, arguments); };
+    grid = makeGrid(); await cpuMove(); evalMove = realEval;
+    t('the rival only considers its 4 face-up cards (' + [...used].join() + ')', [...used].every(v => [1, 2].includes(v)) && used.size >= 1);
+    t('the rival plays one face-up card and keeps its face-down ones', players[1].tiles.filter(v => v === 3).length >= 2 && players[1].tiles.includes(-3) && players[1].turns === 1);
+    AM.say = real;
+    // other modes keep the old hand
+    startGame(1, true); renderPlayers();
+    t('1 PLAYER still plays the next card in line (no choosing)', document.querySelectorAll('#players .htile.ah').length === 0 && selIdx({ tiles: [1, 2, 3], sel: 2 }) === 0);
+    startGame(2, true); t('2 PLAYERS unchanged', document.querySelectorAll('#players .htile.ah').length === 0);
+    S.winBy = keepWin; localStorage.removeItem('mt_arena'); AR = { open: 1, rec: [], champ: false, last: 'UNDO' }; clearState(); showMenu();
+    return out;
+  });
+  results.push(...hand);
   // Corrections 2026-12-19: player chain voices, player victory, sound follows the board's tiles, titles, Crowne's 5 designs
   const fx = await pg.evaluate(async () => {
     const out = []; const t = (n, ok) => out.push([n, !!ok]);
