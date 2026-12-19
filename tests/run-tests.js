@@ -321,7 +321,7 @@ const path = require('path');
     results.push(['manifest: standalone, 512 icon', m.display === 'standalone' && m.icons.some(i => i.sizes === '512x512')]);
     const sw = fs.readFileSync(R('sw.js'), 'utf8');
     results.push(['Red Tide portrait ships (web cache + APK)', fs.existsSync(R('art/arena/red-tide-portrait.jpg')) && sw.includes('art/arena/red-tide-portrait.jpg') && fs.readFileSync(R('android/build.sh'), 'utf8').includes('red-tide-portrait.jpg')]);
-    results.push(['Red Tide plate ships (web cache + APK)', fs.existsSync(R('art/arena/red-tide-plate.jpg')) && sw.includes('art/arena/red-tide-plate.jpg') && fs.readFileSync(R('android/build.sh'), 'utf8').includes('red-tide-plate.jpg')]);
+    results.push(['Red Tide plate is built into the page (works offline and in the APK)', fs.existsSync(R('art/arena/red-tide-plate.jpg')) && fs.readFileSync(R('index.html'), 'utf8').includes("PLATE.src='data:image/jpeg;base64,")]);
     results.push(['offline cache has page, icon, fonts', ['index.html', 'icon.png', 'manifest.json'].every(f => sw.includes(f)) && fs.readdirSync(R('fonts')).every(f => sw.includes(f))]);
     const ig = fs.readFileSync(R('.assetsignore'), 'utf8');
     results.push(['Cloudflare never serves keys, tests, android code', ['android', '.git', 'tests', '*.jks'].every(x => ig.split('\n').includes(x))]);

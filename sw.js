@@ -1,6 +1,6 @@
 // Merge Titans offline cache: the game works with no signal once it's been opened.
 // Page is fetched fresh when online (so updates arrive), cached copy used when offline.
-const C='mt-v3',FILES=['./','index.html','manifest.json','icon.png','art/arena/red-tide-portrait.jpg','art/arena/red-tide-plate.jpg','fonts/orbitron-latin-700-normal.woff2','fonts/orbitron-latin-900-normal.woff2','fonts/unifrakturmaguntia-latin-400-normal.woff2'];
+const C='mt-v3',FILES=['./','index.html','manifest.json','icon.png','art/arena/red-tide-portrait.jpg','fonts/orbitron-latin-700-normal.woff2','fonts/orbitron-latin-900-normal.woff2','fonts/unifrakturmaguntia-latin-400-normal.woff2'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)));self.skipWaiting();});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==C).map(n=>caches.delete(n)))));self.clients.claim();});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==location.origin)return;
