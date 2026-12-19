@@ -318,6 +318,7 @@ const path = require('path');
     results.push(['offline cache has page, icon, fonts', ['index.html', 'icon.png', 'manifest.json'].every(f => sw.includes(f)) && fs.readdirSync(R('fonts')).every(f => sw.includes(f))]);
     const ig = fs.readFileSync(R('.assetsignore'), 'utf8');
     results.push(['Cloudflare never serves keys, tests, android code', ['android', '.git', 'tests', '*.jks'].every(x => ig.split('\n').includes(x))]);
+    results.push(['tester download: APK on the site, not hidden', fs.existsSync(R('download/MergeTitans.apk')) && !ig.split('\n').some(x => x.startsWith('download'))]);
     results.push(['Cloudflare name matches the live Worker', /"name": "merge-titans"/.test(fs.readFileSync(R('wrangler.jsonc'), 'utf8'))]); }
   let fail = 0; for (const [n, ok] of results) { console.log((ok ? 'PASS ' : 'FAIL ') + n); if (!ok) fail++; }
   if (errs.length) { console.log('PAGE ERRORS', errs); fail++; }
