@@ -10,6 +10,7 @@ Merge-number battle game: APK + browser version (Cloudflare Worker `merge-titans
 - #board → `index.html`: grep `drawBoard`, `mergeOnce`, `refill`
 - #arena → `index.html`: grep `RIVALS`, `showArena`, `persona`, `arenaEnd`, `TSTYLE`, `styledTile`, `tileSpin`, `SPECIALS`, `useSpecial`, `spTap`, `cpuSpecial`, `cpuBlock`
 - #tests → `tests/run-tests.js` (Playwright; set PW_CHROME to a local Chrome if needed)
+- #audio → `index.html`: grep `AM=`, `PROFILES`, `layersFor`, `VOICES`, `voiceFor`, `VOICE_FILES`
 - #arena plan → `ARENA.md` (Phases 1-3) + `art/arena/`
 - #gaps → `GAPS.md`
 - #hist → `NOTES.md`: grep by date or word, never read whole
@@ -28,4 +29,4 @@ Merge-number battle game: APK + browser version (Cloudflare Worker `merge-titans
 - Notes-only (.md) commits don't run Actions.
 
 ## Next
-- Arena done (all rivals open). Raven reviews the look; more tile sets from Raven's pictures go in `TSTYLE`.
+- Gothic roster + character audio done (ARENA.md bottom). Raven reviews; recorded voice clips go in `VOICE_FILES`.

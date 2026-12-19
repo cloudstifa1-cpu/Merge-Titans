@@ -134,20 +134,20 @@ const path = require('path');
       t('arena title big and fits', titleOk());
       startArena(7, 'UNDO'); t('the champion can be played right away', mode === 3 && players[1].name === 'RED TIDE');
       renderPlayers(); t('rival portrait shows in the match', /red-tide-portrait/.test(document.getElementById('players').innerHTML));
-      startArena(0); t('arena match: YOU vs the rival at the rival\'s level', mode === 3 && players[1].name === 'PIP EMBER' && gameDiff === 'medium' && isCPU() === false);
+      startArena(0); t('arena match: YOU vs the rival at the rival\'s level', mode === 3 && players[1].name === 'BRINEHORN' && gameDiff === 'medium' && isCPU() === false);
       // a loss doesn't unlock, a win unlocks the next and saves
       players[0].score = 10; players[1].score = 50; gameOver = true; finishGame();
       t('loss: no unlock, loss recorded', AR.open === 1 && AR.rec[0][1] === 1);
       startArena(0); players[0].score = 90; players[1].score = 50; gameOver = true; finishGame();
       t('win: next rival unlocked and saved on the phone', AR.open === 2 && AR.rec[0][0] === 1 && JSON.parse(localStorage.getItem('mt_arena')).open === 2);
-      renderHint(); t('win screen offers the next rival', /NEXT: MOSSBACK/.test(document.getElementById('hint').innerText));
+      renderHint(); t('win screen offers the next rival', /NEXT: PIXIE GLADE/.test(document.getElementById('hint').innerText));
       t('ladder unlocks in order (beating rival 1 again doesn\'t skip)', (() => { finishGame(); return AR.open === 2; })());
       arenaI = 7; AR.open = 8; players[0].score = 99; players[1].score = 1; finishGame();
       t('beating Red Tide makes you champion', AR.champ && AR.open === 8);
       showMenu(); t('menu has ARENA', /ARENA/.test(document.getElementById('menu').innerText));
       // saved arena game continues against the same rival
       AR.open = 3; startArena(2, 'UNDO'); saveState(); startGame(1, true); continueGame();
-      t('continue keeps the arena rival', mode === 3 && arenaI === 2 && players[1].name === 'GLASS WIDOW');
+      t('continue keeps the arena rival', mode === 3 && arenaI === 2 && players[1].name === 'BLACK VELVET');
       // every rival makes legal moves
       let legal = true;
       for (const R of RIVALS) for (let k = 0; k < 20; k++) {
@@ -300,6 +300,56 @@ const path = require('path');
     return out;
   });
   results.push(...p3);
+  // Gothic roster + character audio (2026-12-18)
+  const gr = await pg.evaluate(async () => {
+    const out = []; const t = (n, ok) => out.push([n, !!ok]);
+    const want = [['BRINEHORN','MEDIUM','SHIFT','grab'],['PIXIE GLADE','MEDIUM','REROLL','steady'],['BLACK VELVET','MEDIUM+','BLOCK','block'],['DOCTOR HELIX','HARD','DOUBLE','combo'],['SISTER MARROW','HARD','UNDO','careful'],['GRIM HALLOW','HARD+','SWAP','hunter'],['LORD CROWNE','EXPERT','WILD','all'],['RED TIDE','EXPERT · CHAMPION','TIDE','hunterblock']];
+    t('exactly eight opponents', RIVALS.length === 8);
+    t('the seven new rivals in order, Red Tide last as champion', want.every((w, i) => RIVALS[i].name === w[0]));
+    t('difficulty order kept', want.every((w, i) => RIVALS[i].lvl === w[1]) && RIVALS.map(R => R.diff).join() === 'medium,medium,hard,hard,hard,hard,expert,expert');
+    t('every rival keeps its special', want.every((w, i) => RIVALS[i].sp === w[2]));
+    t('every rival keeps its personality', want.every((w, i) => RIVALS[i].style === w[3]));
+    t('every rival has a valid tile style', RIVALS.every(R => TSTYLE[R.tiles]));
+    t('Red Tide unchanged: tide tiles, her portrait', RIVALS[7].tiles === 'tide' && RIVALS[7].img === 'art/arena/red-tide-portrait.jpg');
+    t('rival plate art loaded (7 sets)', RSHEET.complete && RSHEET.naturalWidth === 450 && RSHEET.naturalHeight === 7 * 132);
+    const loads = await Promise.all(RIVALS.map(R => new Promise(res => { const im = new Image(); im.onload = () => res(im.naturalWidth > 0); im.onerror = () => res(false); im.src = R.img; })));
+    t('every portrait loads (' + loads.map(x => x ? 'Y' : 'N').join('') + ')', loads.every(x => x));
+    let ok = true; for (const R of RIVALS) for (let v = 1; v <= 20; v++) { const c = tileImage(v, R.tiles); if (!c || !c.width) ok = false; }
+    t('every rival tile style renders numbers 1 to 20', ok);
+    t('each rival\'s tiles look different', new Set(RIVALS.map(R => tileImage(7, R.tiles).toDataURL())).size === 8);
+    AR.open = 8; showArena(); const cards = [...document.querySelectorAll('#arena .rival')];
+    t('arena cards: portrait, name, difficulty, record, tile preview for each', cards.length === 8 && cards.every((c, i) => c.querySelector('img.pic') && c.querySelector('img.pic').src.includes(RIVALS[i].img.split('/').pop()) && c.innerText.includes(RIVALS[i].name) && c.innerText.includes(RIVALS[i].lvl.split(' ')[0]) && /WINS/.test(c.innerText) && c.querySelector('.tprev')));
+    t('tile preview matches the rival', cards.every((c, i) => c.querySelector('.tprev').src === tilePrev(RIVALS[i].tiles)));
+    // audio
+    t('8 sound identities and 8 voices', RIVALS.every(R => PROFILES[R.tiles] && VOICES[R.tiles]));
+    t('every voice has a signature line and at least two others', Object.values(VOICES).every(V => V.sig && V.alt.length >= 2 && V.climax && V.win) && VOICES.tide.sig === 'Crush it!');
+    const L = [1,2,3,4,5,6,7,8,12].map(layersFor);
+    t('combo sound grows layer by layer', L.every((l, i) => i === 0 || l.length >= L[i - 1].length) && L[0].join() === 'hit' && L[2].includes('brk') && L[3].includes('deb') && L[5].includes('wide') && !L[6].includes('clx') && L[7].includes('clx') && L[8].includes('clx'));
+    t('voice only at combo milestones', [1,2,4,6,7].every(s => voiceFor(s) === null) && voiceFor(3) === 'alt' && voiceFor(5) === 'sig' && voiceFor(8) === 'climax' && voiceFor(11) === 'climax');
+    const ks = S.sound; S.sound = true; AM.speakingUntil = 0;
+    let played = true; try { for (const R of RIVALS) for (const st of [1,3,5,8]) AM.match(R.tiles, st); for (const R of RIVALS) AM.victory(R.tiles); } catch (e) { played = false; }
+    t('every character\'s combo ladder and victory sound play without errors', played);
+    const first = AM.say('tide', 'sig'), second = AM.say('brine', 'sig');
+    t('voice lines never overlap', first === 'Crush it!' && second === false);
+    AM.speakingUntil = 0; VOICE_FILES['grim:sig'] = 'audio/voices/missing-test.mp3';
+    const fb = AM.say('grim', 'sig'); await new Promise(r => setTimeout(r, 400));
+    t('missing voice file falls back to the speech voice', fb === 'Silence.' && AM.missing['audio/voices/missing-test.mp3'] === 1);
+    delete VOICE_FILES['grim:sig'];
+    AM.ctx(); setVol('sfxVol', 40); setVol('musicVol', 0); setVol('voiceVol', 70);
+    t('separate volumes for music, sound effects and voices', Math.abs(AM.sfx.gain.value - .4) < .01 && AM.music.gain.value === 0 && Math.abs(AM.voice.gain.value - .7) < .01 && S.sfxVol === .4 && JSON.parse(localStorage.getItem('mg_settings')).voiceVol === .7);
+    showSettings(); t('settings show the three volume sliders', document.querySelectorAll('#settings input.vol').length === 3 && /CHARACTER VOICES/.test(document.getElementById('settings').innerText));
+    S.sound = false; AM.levels(); AM.speakingUntil = 0;
+    t('sound OFF mutes everything and silences voices', AM.sfx.gain.value === 0 && AM.music.gain.value === 0 && AM.say('tide', 'sig') === false && AM.match('tide', 3).length === 0);
+    S.sound = true; AM.levels(); setVol('sfxVol', 80); setVol('musicVol', 35); setVol('voiceVol', 80);
+    startArena(0, 'UNDO'); t('Arena music starts in a match', !!AM.mus); showMenu(); t('music stops on the menu', !AM.mus);
+    startGame(1, true); t('1 PLAYER has no Arena music', !AM.mus);
+    S.sound = ks; localStorage.removeItem('mt_arena'); AR = { open: 1, rec: [], champ: false, last: 'UNDO' }; clearState();
+    return out;
+  });
+  results.push(...gr);
+  { const fs = require('fs'), R = p => path.join(__dirname, '..', p);
+  results.push(['all 8 rival portraits ship (web cache + APK)', ['brinehorn','pixie-glade','black-velvet','doctor-helix','sister-marrow','grim-hallow','lord-crowne'].every(k => fs.existsSync(R('art/arena/' + k + '.jpg')) && fs.readFileSync(R('sw.js'), 'utf8').includes('art/arena/' + k + '.jpg') && fs.readFileSync(R('android/build.sh'), 'utf8').includes(k + '.jpg'))]);
+  results.push(['APK has the character voice bridge', /public void speak\(String text/.test(fs.readFileSync(R('android/src/com/ravens/mergegrid/MainActivity.java'), 'utf8'))]); }
   // full matches where both sides bring specials
   const p3m = await pg.evaluate(async () => {
     AR = { open: 8, rec: RIVALS.map(() => [1, 0]), champ: false }; const used = [];
