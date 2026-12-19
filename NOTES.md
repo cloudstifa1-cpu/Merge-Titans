@@ -41,3 +41,10 @@
 - 2026-12-18 (Raven): torches (candles + sconces) painted out of every Red Tide tile (`tools/nocandle.py`), glow calmed. Stone sounds on Red Tide tiles (`stone`, `stoneSet`): tap = stone knock, merge = stone crash + thud + grit, bigger for chains.
 - 2026-12-18 (Raven): splashes looked out of place. Now: numbers a lighter realistic red (`tools/blood2.py` `tint`, keeps the metal's light and shadow), only a few thin deep-red streaks running down (`streaks`). 1-3 keep Raven's plates and small letters, number redone in the same style so the set matches. Torches stay removed.
 - 2026-12-18 (Raven + helper's spec): gothic roster replaced rivals 1-7 (Brinehorn, Pixie Glade, Black Velvet, Doctor Helix, Sister Marrow, Grim Hallow, Lord Crowne); same difficulty, personality, specials per position; Red Tide unchanged. Portraits + plates cut from Raven's sheets. Character audio system (AM). Backup of the code before this: branch backup-before-gothic-roster. 167 tests.
+
+## 2026-12-19 — corrections (branch corrections-2026-12-19, not deployed)
+- Your chain voice at 3, 5 and 8+ (8+ once per chain), reset at the end of every move (`AM.chainVoice`, `AM.chainEnd`). Your voice is `VOICES.you` (device voice), or a roster character's if you bring their tiles (`playerChar`).
+- Your victory: own fanfare (`AM.playerVictory`) + your win line; rival victory unchanged; only one plays (`AM.endMatch`). A victory line cuts off a chain line (`AM.hush`); leaving the match cancels a late line.
+- Sound follows the board's tiles (`sndKey` = `bStyle`): rival tiles → rival identity, your tiles → yours. Specials too (`sfx.special`). Red Tide chains 1-2 stone, 3+ ladder kept.
+- Arena cards show each title under the name (`.rt`).
+- Lord Crowne: designs 4 (velvet-purple heart) and 5 (faint gold lattice, mirrored frame) made from his own plates; `artTile` uses 5 designs for everyone. Script: kept out of the repo (one-off).

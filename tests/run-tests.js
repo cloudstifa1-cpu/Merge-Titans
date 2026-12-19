@@ -347,6 +347,90 @@ const path = require('path');
     return out;
   });
   results.push(...gr);
+  // Corrections 2026-12-19: player chain voices, player victory, sound follows the board's tiles, titles, Crowne's 5 designs
+  const fx = await pg.evaluate(async () => {
+    const out = []; const t = (n, ok) => out.push([n, !!ok]);
+    const ks = S.sound; S.sound = true; AM.ctx();
+    const realSay = AM.say, realMatch = AM.match, said = [], matched = [];
+    AM.say = (k, kind) => { said.push(k + ':' + kind); return true; };
+    AM.match = (k, st) => { matched.push(k + ':' + st); return []; };
+    AR.open = 8; startArena(0, 'UNDO'); gen++; bStyle = 'brine';
+    // player chain: 3, 5, 8 and higher (only once), then reset when the chain ends
+    for (let st = 1; st <= 10; st++) sfx.merge(st, 0);
+    t('player chain voice at 3, 5 and 8+ (8+ only once per chain)', said.join() === 'you:alt,you:sig,you:climax');
+    said.length = 0; sfx.merge(3, 0); t('no repeat inside the same chain', said.length === 0);
+    AM.chainEnd(); sfx.merge(3, 0); t('chain voice progression resets when the chain ends', said.join() === 'you:alt');
+    t('the game resets chain voices at the end of every move', /AM\.chainEnd\(\)/.test(handleClick.toString()));
+    // rival chain: same milestones in the rival's own voice
+    said.length = 0; AM.chainEnd(); for (let st = 1; st <= 9; st++) sfx.merge(st, 1);
+    t('rival chain voice at 3, 5 and 8+', said.join() === 'brine:alt,brine:sig,brine:climax');
+    said.length = 0; sfx.merge(1, 0); sfx.merge(2, 0); sfx.merge(3, 0);
+    t('a new chain by the other side starts fresh', said.join() === 'you:alt');
+    S.tiles = 'crowne'; said.length = 0; AM.chainEnd(); sfx.merge(3, 0);
+    t('bringing a roster character\'s tiles makes that character your voice', said.join() === 'crowne:alt'); S.tiles = 'classic';
+    // no overlapping voices (real voice code)
+    AM.say = realSay; AM.speakingUntil = 0; AM.chainEnd();
+    const a1 = AM.chainVoice('you', 0, 3), a2 = AM.chainVoice('brine', 1, 3), a3 = AM.say('brine', 'sig');
+    t('voices never overlap: a second line waits its turn', typeof a1 === 'string' && a2 === false && a3 === false);
+    AM.hush(); t('a victory can cut in: hush clears the speaking guard', AM.speakingUntil === 0 && typeof AM.say('brine', 'win') === 'string');
+    t('the player has a voice with every line', VOICES.you && VOICES.you.sig && VOICES.you.alt.length >= 2 && VOICES.you.climax && VOICES.you.win);
+    AM.say = (k, kind) => { said.push(k + ':' + kind); return true; };
+    // sound follows the board's tiles
+    matched.length = 0; bStyle = 'brine'; sfx.merge(1, 0); sfx.merge(4, 1);
+    t('rival tiles on the board: their sound, whoever makes the chain', matched.join() === 'brine:1,brine:4');
+    matched.length = 0; bStyle = myTiles(); sfx.merge(4, 1); sfx.merge(2, 0);
+    t('your tiles on the board: your sound (classic chimes), even for the rival\'s chain', matched.length === 0 && sndKey() === null);
+    startArena(7, 'UNDO'); gen++; bStyle = 'tide'; matched.length = 0; AM.chainEnd();
+    sfx.merge(1, 1); sfx.merge(2, 1); t('Red Tide chains 1 and 2: her stone sounds (no layer ladder)', matched.length === 0);
+    sfx.merge(3, 1); sfx.merge(5, 1); t('Red Tide chains 3+: the layered ladder', matched.join() === 'tide:3,tide:5');
+    bStyle = myTiles(); matched.length = 0; sfx.merge(3, 1); t('switching the board to your tiles switches the sound off Red Tide', matched.length === 0);
+    bStyle = 'tide'; t('special sounds follow the board too', sfx.special() === 'tide' && AM.lastSfx === 'special:tide');
+    bStyle = myTiles(); t('classic board keeps the old special chime', sfx.special() === null && AM.lastSfx === 'special:power');
+    AM.match = realMatch;
+    // victories: exactly one sequence
+    const calls = [], rv = AM.victory, pv = AM.playerVictory, sw = sfx.win, sl = sfx.lose;
+    AM.victory = k => { calls.push('rival:' + k); return true; }; AM.playerVictory = () => { calls.push('player'); return true; };
+    sfx.win = () => calls.push('win'); sfx.lose = () => calls.push('lose');
+    startArena(2, 'UNDO'); gen++; said.length = 0; players[0].score = 999; players[1].score = 1; finishGame();
+    await new Promise(r => setTimeout(r, 750));
+    t('you win: your fanfare and your voice, nothing from the rival', calls.join() === 'player' && said.join() === 'you:win' && AM.lastVictory === 'player:you');
+    calls.length = 0; said.length = 0; startArena(2, 'UNDO'); gen++; players[0].score = 1; players[1].score = 999; finishGame();
+    await new Promise(r => setTimeout(r, 750));
+    t('rival wins: the rival\'s sting and voice, nothing from yours', calls.join() === 'rival:velvet' && said.join() === 'velvet:win');
+    calls.length = 0; said.length = 0; startArena(2, 'UNDO'); players[0].score = 999; players[1].score = 1; finishGame(); startGame(1, true);
+    await new Promise(r => setTimeout(r, 750)); t('leaving right after a win stops the late victory line', said.length === 0);
+    calls.length = 0; startGame(1, true); players[0].score = 999; players[1].score = 1; finishGame();
+    t('1 PLAYER keeps its old win chime', calls.join() === 'win');
+    calls.length = 0; startGame(2, true); players[0].score = 1; players[1].score = 999; finishGame();
+    t('2 PLAYERS keeps its old win chime', calls.join() === 'win');
+    said.length = 0; startGame(1, true); bStyle = myTiles(); sfx.merge(3, 0); sfx.merge(5, 1);
+    t('1 PLAYER and 2 PLAYERS have no character voices', said.length === 0);
+    AM.victory = rv; AM.playerVictory = pv; sfx.win = sw; sfx.lose = sl; AM.say = realSay;
+    let ok = true; try { AM.playerVictory(); } catch (e) { ok = false; } t('your victory fanfare plays without errors', ok);
+    // arena cards
+    AR.open = 8; showArena(); const cards = [...document.querySelectorAll('#arena .rival')];
+    t('every arena card shows the title under the name', cards.length === 8 && cards.every((c, i) => { const n = c.querySelector('.rn'), tt = c.querySelector('.rt'); return tt && tt.textContent === RIVALS[i].title && n.nextElementSibling === tt; }));
+    t('cards keep portrait, difficulty and tile sample', cards.every((c, i) => c.querySelector('img.pic') && c.innerText.includes(RIVALS[i].lvl) && c.querySelector('.tprev').src === tilePrev(RIVALS[i].tiles)));
+    t('title text is bright', getComputedStyle(cards[0].querySelector('.rt')).color === 'rgb(242, 230, 200)');
+    // five tile designs for every character, same size
+    const designs = RIVALS.map(R => new Set([1,2,3,4,5].map(v => { tileImg = {}; const c = tileImage(v, R.tiles), x = document.createElement('canvas'); x.width = c.width; x.height = c.height; const g = x.getContext('2d'); g.drawImage(c, 0, 0);
+      const d = g.getImageData(0, 0, c.width, Math.round(c.height * .3)).data; let h = 0; for (let i = 0; i < d.length; i += 97) h = (h * 31 + d[i]) >>> 0; return h; })).size);
+    t('all eight characters have five different tile designs (' + designs.join('') + ')', designs.every(n => n === 5));
+    const field = v => { tileImg = {}; const c = tileImage(v, 'crowne'), x = document.createElement('canvas'); x.width = c.width; x.height = c.height; const g = x.getContext('2d'); g.drawImage(c, 0, 0);
+      const d = g.getImageData(Math.round(c.width * .28), Math.round(c.height * .36), Math.round(c.width * .1), Math.round(c.height * .36)).data, n = d.length / 4; let r = 0, b = 0, gr = 0, l = [];
+      for (let i = 0; i < d.length; i += 4) { r += d[i]; gr += d[i + 1]; b += d[i + 2]; l.push(d[i] + d[i + 1] + d[i + 2]); }
+      const m = l.reduce((x, y) => x + y, 0) / n, sd = Math.sqrt(l.reduce((x, y) => x + (y - m) * (y - m), 0) / n); return { rgb: [r / n, gr / n, b / n], purple: (r + b) / 2 / n - gr / n, gold: (gr - b) / n, sd }; };
+    const F = [1,2,3,4,5].map(field);
+    t('Crowne design 4 has its velvet-purple heart (' + F.map(f => Math.round(f.purple)).join() + ')', [0,1,2].every(i => F[3].purple > F[i].purple + 3));
+    t('Crowne design 5 has its gold lattice (' + F.map(f => f.gold.toFixed(1)).join() + ')', F[4].gold > 0 && [0,1,2,3].every(i => F[i].gold < 0 && F[4].gold > F[i].gold + 2));
+    t('the new Crowne fields stay dark so numbers read the same', F.every(f => f.rgb[0] + f.rgb[1] + f.rgb[2] < 3 * 70));
+    const sz = RIVALS.map(R => tileImage(9, R.tiles)).map(c => c.width + 'x' + c.height);
+    t('every character\'s tiles are the same size', new Set(sz).size === 1);
+    t('Lord Crowne numbers sit where they did', TSTYLE.crowne.ny === .55 && TSTYLE.crowne.nc === '#DDB2FA');
+    S.sound = ks; localStorage.removeItem('mt_arena'); AR = { open: 1, rec: [], champ: false, last: 'UNDO' }; clearState(); showMenu();
+    return out;
+  });
+  results.push(...fx);
   { const fs = require('fs'), R = p => path.join(__dirname, '..', p);
   results.push(['all 8 rival portraits ship (web cache + APK)', ['brinehorn','pixie-glade','black-velvet','doctor-helix','sister-marrow','grim-hallow','lord-crowne'].every(k => fs.existsSync(R('art/arena/' + k + '.jpg')) && fs.readFileSync(R('sw.js'), 'utf8').includes('art/arena/' + k + '.jpg') && fs.readFileSync(R('android/build.sh'), 'utf8').includes(k + '.jpg'))]);
   results.push(['APK has the character voice bridge', /public void speak\(String text/.test(fs.readFileSync(R('android/src/com/ravens/mergegrid/MainActivity.java'), 'utf8'))]); }
