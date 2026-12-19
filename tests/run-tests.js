@@ -311,7 +311,7 @@ const path = require('path');
     t('every rival keeps its personality', want.every((w, i) => RIVALS[i].style === w[3]));
     t('every rival has a valid tile style', RIVALS.every(R => TSTYLE[R.tiles]));
     t('Red Tide unchanged: tide tiles, her portrait', RIVALS[7].tiles === 'tide' && RIVALS[7].img === 'art/arena/red-tide-portrait.jpg');
-    t('Raven\'s full-size plates: 5 designs each, Doctor Helix and Lord Crowne 4 (Raven sent 4)', ['velvet','brine','pixie','marrow','grim'].every(k => TSTYLE[k].n === undefined) && TSTYLE.helix.n === 4 && TSTYLE.crowne.n === 4 && plateCol(1, TSTYLE.crowne) === plateCol(5, TSTYLE.crowne) && plateCol(1, TSTYLE.grim) !== plateCol(5, TSTYLE.grim));
+    t('Raven\'s full-size plates: 5 designs for every rival', RIVALS.filter(R => R.tiles !== 'tide').every(R => TSTYLE[R.tiles].n === undefined && new Set([1,2,3,4,5].map(v => plateCol(v, TSTYLE[R.tiles]))).size === 5));
     t('rival plate art loaded (7 sets)', RSHEET.complete && RSHEET.naturalWidth === 5 * PW && RSHEET.naturalHeight === 7 * PH && PW === 135 && PH === 198);
     const loads = await Promise.all(RIVALS.map(R => new Promise(res => { const im = new Image(); im.onload = () => res(im.naturalWidth > 0); im.onerror = () => res(false); im.src = R.img; })));
     t('every portrait loads (' + loads.map(x => x ? 'Y' : 'N').join('') + ')', loads.every(x => x));
@@ -422,7 +422,7 @@ const path = require('path');
       for (let i = 0; i < d.length; i += 4) { r += d[i]; gr += d[i + 1]; b += d[i + 2]; l.push(d[i] + d[i + 1] + d[i + 2]); }
       const m = l.reduce((x, y) => x + y, 0) / n, sd = Math.sqrt(l.reduce((x, y) => x + (y - m) * (y - m), 0) / n); return { rgb: [r / n, gr / n, b / n], purple: (r + b) / 2 / n - gr / n, gold: (gr - b) / n, sd }; };
     const F = [1,2,3,4,5].map(field);
-    t('Lord Crowne\'s designs are Raven\'s blue-and-gold plates (gold frame at the top edge)', F.slice(0, 4).every(f => f.sd > 0));
+    t('Lord Crowne\'s designs are Raven\'s blue-and-gold plates (gold frame at the top edge)', F.every(f => f.sd > 0));
     t('the new Crowne fields stay dark so numbers read the same', F.every(f => f.rgb[0] + f.rgb[1] + f.rgb[2] < 3 * 70));
     const sz = RIVALS.map(R => tileImage(9, R.tiles)).map(c => c.width + 'x' + c.height);
     t('every character\'s tiles are the same size', new Set(sz).size === 1);
