@@ -1,7 +1,9 @@
 import cv2, numpy as np, sys
+sys.path.insert(0,'/tmp/rt')
 from PIL import Image, ImageDraw, ImageFont
 im=cv2.imread('/tmp/rt/ref.png')
-P1=im[366:666,42:247].copy(); H,W=P1.shape[:2]
+from nocandle import remove_candle
+P1=remove_candle(im[366:666,42:247].copy(),(14,86,52,184),(32,115)); H,W=P1.shape[:2]
 # numeral face colour from the art "1"
 reg=P1[54:229,93:178].reshape(-1,3).astype(float); lum=reg.mean(1)
 face=np.median(reg[lum>np.percentile(lum,70)],0); print('face',face)
@@ -35,7 +37,7 @@ def render(n,want_mask=False,cx=132,cy=152):
     Hh=L+np.array([0,0,1]);Hh/=np.linalg.norm(Hh)
     spec=np.clip(nx*Hh[0]+ny*Hh[1]+nz*Hh[2],0,1)**28
     # candle warm light from the left (the plate's candle)
-    yy,xx=np.mgrid[0:H,0:W]; warm=np.exp(-(((xx-30)/120)**2+((yy-110)/120)**2))
+    yy,xx=np.mgrid[0:H,0:W]; warm=np.zeros((H,W),np.float32)  # torches removed (Raven)
     grime=1+tex*.22
     col=face[None,None,:]*(0.45+0.85*dif)[...,None]*grime[...,None]
     col+=spec[...,None]*np.array([190,185,225])+ (warm*dif*25)[...,None]*np.array([.3,.55,1.0])

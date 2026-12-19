@@ -2,9 +2,10 @@ import sys; sys.path.insert(0,'/tmp/rt')
 import cv2, numpy as np
 import render as R
 from blood import blood
+from nocandle import remove_candle
 TW,TH=90,132
 im=R.im
-art=[(im[366:666,42:247],(93,54,178,229)),(im[366:666,367:566],(83,54,193,229)),(im[366:666,794:993],(30,60,150,235))]
+art=[(remove_candle(im[366:666,42:247].copy(),(14,86,52,184),(32,115)),(93,54,178,229)),(remove_candle(im[366:666,367:566].copy(),(24,90,64,186),(42,118)),(83,54,193,229)),(im[366:666,794:993],(30,60,150,235))]
 tiles=[]
 for i,(t,box) in enumerate(art):
     H,W=t.shape[:2]; yy,xx=np.mgrid[0:H,0:W]; cx,cy=(box[0]+box[2])/2,(box[1]+box[3])/2

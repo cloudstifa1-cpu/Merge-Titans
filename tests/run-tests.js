@@ -210,6 +210,7 @@ const path = require('path');
     t('Red Tide tiles use the plate from Raven\'s picture', PLATE.complete && PLATE.naturalWidth === 192);
     t('Red Tide tile set loaded: 30 art tiles', TIDE_SHEET.complete && TIDE_SHEET.naturalWidth === 30 * 90 && TIDE_SHEET.naturalHeight === 132);
     t('Red Tide tiles above 30 still draw', tileImage(31, 'tide').width > 0);
+    { const ks = S.sound, kb = bStyle; S.sound = true; bStyle = 'tide'; let ok = stoneSet(); try { sfx.tap(); sfx.merge(1); sfx.merge(3); } catch (e) { ok = false; } bStyle = null; ok = ok && !stoneSet(); try { sfx.merge(1); } catch (e) { ok = false; } S.sound = ks; bStyle = kb; t('stone crash sounds play on Red Tide tiles, normal sounds elsewhere', ok); }
     t('styled tiles differ from your tiles', tileImage(5, 'tide').toDataURL() !== tileImage(5, null).toDataURL());
     // spin sets the board to the rival's tiles or yours
     AR.open = 8; const real = rollTiles;
