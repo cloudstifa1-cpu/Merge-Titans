@@ -2,7 +2,7 @@
 const { chromium } = require('playwright');
 const path = require('path');
 (async () => {
-  const b = await chromium.launch(process.env.PW_CHROME?{executablePath:process.env.PW_CHROME}:{}); const pg = await b.newPage({ viewport: { width: 360, height: 720 } });
+  const b = await chromium.launch(Object.assign(process.env.PW_CHROME?{executablePath:process.env.PW_CHROME}:{}, { args: ['--allow-file-access-from-files', '--autoplay-policy=no-user-gesture-required'] })); /* the APK reads its voice clips from its own files the same way */ const pg = await b.newPage({ viewport: { width: 360, height: 720 } });
   const errs = []; pg.on('pageerror', e => errs.push(e.message));
   await pg.goto('file://' + path.join(__dirname, '..', 'index.html')); await pg.waitForTimeout(500);
   const results = await pg.evaluate(() => {
@@ -331,12 +331,24 @@ const path = require('path');
     const ks = S.sound; S.sound = true; AM.speakingUntil = 0;
     let played = true; try { for (const R of RIVALS) for (const st of [1,3,5,8]) AM.match(R.tiles, st); for (const R of RIVALS) AM.victory(R.tiles); } catch (e) { played = false; }
     t('every character\'s combo ladder and victory sound play without errors', played);
-    const first = AM.say('tide', 'sig'), second = AM.say('brine', 'sig');
+    // real voice clips: preloaded into the game's audio engine, one at a time, music dips under them, never device speech
+    let spoke = false; const realSpeak = window.speechSynthesis && speechSynthesis.speak; if (realSpeak) speechSynthesis.speak = () => { spoke = true; };
+    await AM.loadVoices(Object.keys(VOICES));
+    t('all 54 voice clips load and decode (9 characters x 6 lines)', Object.keys(AM.vbuf).length === 54 && AM.missingReport.length === 0);
+    t('every clip is short and real (0.3 to 4 seconds)', Object.values(AM.vbuf).every(b => b.duration > .3 && b.duration < 4));
+    S.musicVol = .35; AM.levels(); AM.hush(); const first = AM.say('tide', 'sig'), second = AM.say('brine', 'sig');
     t('voice lines never overlap', first === 'Crush it!' && second === false);
-    AM.speakingUntil = 0; VOICE_FILES['grim:sig'] = 'audio/voices/missing-test.mp3';
-    const fb = AM.say('grim', 'sig'); await new Promise(r => setTimeout(r, 400));
-    t('missing voice file falls back to the speech voice', fb === 'Silence.' && AM.missing['audio/voices/missing-test.mp3'] === 1);
-    delete VOICE_FILES['grim:sig'];
+    await new Promise(r => setTimeout(r, 250));
+    t('music dips while a voice plays (it does not stop)', AM.music.gain.value > 0 && AM.music.gain.value < AM.musicLevel() * .6);
+    const win = AM.say('brine', 'win'); t('a more important line (a win) replaces a lesser one', win === 'Too soft!' && AM.cur && AM.cur.pri === 4);
+    await new Promise(r => setTimeout(r, 2600));
+    t('music comes back after the voice', Math.abs(AM.music.gain.value - AM.musicLevel()) < .02);
+    AM.hush(); VOICE_FILES['grim:sig'] = 'audio/voices/missing-test.mp3'; await AM.loadVoices(['grim']);
+    const fb = AM.say('grim', 'sig');
+    t('missing clip: a character sound instead, reported, never robot speech', fb === 'missing' && AM.missingReport.includes('audio/voices/missing-test.mp3') && !spoke);
+    delete VOICE_FILES['grim:sig']; AM.missingReport.length = 0; if (realSpeak) speechSynthesis.speak = realSpeak;
+    t('no device speech left in the game', typeof AM.tts === 'undefined' && !/Android\.speak|speechSynthesis\.speak\(/.test(document.documentElement.innerHTML.replace(/speechSynthesis\.speak = /g, '')));
+    t('one master output with a limiter', AM.master && AM.lim && AM.lim.ratio.value >= 10);
     AM.ctx(); setVol('sfxVol', 40); setVol('musicVol', 0); setVol('voiceVol', 70);
     t('separate volumes for music, sound effects and voices', Math.abs(AM.sfx.gain.value - .4) < .01 && AM.music.gain.value === 0 && Math.abs(AM.voice.gain.value - .7) < .01 && S.sfxVol === .4 && JSON.parse(localStorage.getItem('mg_settings')).voiceVol === .7);
     showSettings(); t('settings show the three volume sliders', document.querySelectorAll('#settings input.vol').length === 3 && /CHARACTER VOICES/.test(document.getElementById('settings').innerText));
@@ -371,9 +383,10 @@ const path = require('path');
     S.tiles = 'crowne'; said.length = 0; AM.chainEnd(); sfx.merge(3, 0);
     t('bringing a roster character\'s tiles makes that character your voice', said.join() === 'crowne:alt'); S.tiles = 'classic';
     // no overlapping voices (real voice code)
-    AM.say = realSay; AM.speakingUntil = 0; AM.chainEnd();
+    AM.say = realSay; AM.hush(); AM.chainEnd(); await AM.loadVoices(['you','brine']);
     const a1 = AM.chainVoice('you', 0, 3), a2 = AM.chainVoice('brine', 1, 3), a3 = AM.say('brine', 'sig');
-    t('voices never overlap: a second line waits its turn', typeof a1 === 'string' && a2 === false && a3 === false);
+    const a4 = AM.say('brine', 'alt');
+    t('voices never overlap: an equal line waits, a more important one takes over', typeof a1 === 'string' && a2 === false && typeof a3 === 'string' && a4 === false);
     AM.hush(); t('a victory can cut in: hush clears the speaking guard', AM.speakingUntil === 0 && typeof AM.say('brine', 'win') === 'string');
     t('the player has a voice with every line', VOICES.you && VOICES.you.sig && VOICES.you.alt.length >= 2 && VOICES.you.climax && VOICES.you.win);
     AM.say = (k, kind) => { said.push(k + ':' + kind); return true; };
@@ -434,7 +447,8 @@ const path = require('path');
   results.push(...fx);
   { const fs = require('fs'), R = p => path.join(__dirname, '..', p);
   results.push(['all 8 rival portraits ship (web cache + APK)', ['brinehorn','pixie-glade','black-velvet','doctor-helix','sister-marrow','grim-hallow','lord-crowne'].every(k => fs.existsSync(R('art/arena/' + k + '.jpg')) && fs.readFileSync(R('sw.js'), 'utf8').includes('art/arena/' + k + '.jpg') && fs.readFileSync(R('android/build.sh'), 'utf8').includes(k + '.jpg'))]);
-  results.push(['APK has the character voice bridge', /public void speak\(String text/.test(fs.readFileSync(R('android/src/com/ravens/mergegrid/MainActivity.java'), 'utf8'))]); }
+  { const mj = fs.readFileSync(R('android/src/com/ravens/mergegrid/MainActivity.java'), 'utf8'), bs = fs.readFileSync(R('android/build.sh'), 'utf8');
+  results.push(['APK: no device speech, can read its own voice clips, ships all 54 clips', !/TextToSpeech|speak\(/.test(mj) && /setAllowFileAccessFromFileURLs\(true\)/.test(mj) && /audio\/voices/.test(bs) && fs.readdirSync(R('audio/voices')).filter(f => f.endsWith('.mp3')).length === 54]); } }
   // full matches where both sides bring specials
   const p3m = await pg.evaluate(async () => {
     AR = { open: 8, rec: RIVALS.map(() => [1, 0]), champ: false }; const used = [];

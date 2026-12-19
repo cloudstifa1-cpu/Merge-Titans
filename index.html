@@ -461,10 +461,10 @@ function tone(f,d,type,vol,delay){if(!S.sound)return;try{AC=AC||new(window.Audio
 // Keep sound awake: Android puts the audio system to sleep after a moment of silence, and waking it on the
 // next tap makes the merge stutter. A tiny inaudible hum (30 Hz, almost zero volume) keeps it awake while the game is open.
 let keepAlive=null;
-function audioWake(){if(!S.sound){audioSleep();return;}try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();if(!keepAlive){const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=30;g.gain.value=.0005;o.connect(g);g.connect(AC.destination);o.start();keepAlive=o;}}catch(e){}}
+function audioWake(){if(!S.sound){audioSleep();return;}try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();if(!keepAlive){const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=30;g.gain.value=.0005;o.connect(g);g.connect(AM.ctx()&&AM.master||AC.destination);o.start();keepAlive=o;}}catch(e){}}
 function audioSleep(){try{if(keepAlive){keepAlive.stop();keepAlive=null;}}catch(e){keepAlive=null;}}
 addEventListener("pointerdown",audioWake,{capture:true,passive:true});
-document.addEventListener("visibilitychange",()=>{if(document.hidden)audioSleep();});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)audioSleep();else if(S.sound){audioWake();try{if(AC&&AC.state!=='running')AC.resume();}catch(e){}}});
 function buzz(ms){if(!S.buzz)return;try{if(window.Android&&Android.vibrate)Android.vibrate(ms);else if(navigator.vibrate)navigator.vibrate(ms);}catch(e){}}
 // Stone sounds for Red Tide's stone plates: a cracking noise burst plus a low thud
 let NB=null;
@@ -495,36 +495,46 @@ const sfx={
 
 // ===== Character audio (Raven + helper, 2026-12-18) =====
 // One audio manager (AM). Every Arena opponent has a sound identity built from the blocks below (no downloads),
-// a combo ladder that adds layers as a chain grows, a voice (recorded clip if listed in VOICE_FILES, else the
-// device's speech voice), and a victory sting. Music, sound effects and voices each have their own volume.
-const VOICE_FILES={}; // e.g. {'tide:sig':'audio/voices/red-tide-crush-it.mp3'} — only listed files are ever fetched
+// a combo ladder that adds layers as a chain grows, a voice (recorded clips in audio/voices, played inside the game's own
+// audio engine — no device speech), and a victory sting. Music, sound effects and voices each have their own volume.
+// Voice clips (2026-12-19): made with Kokoro (open voice model, Apache-2.0) by tools/voices/make_voices.py, Raven approved.
+const VOICE_KINDS=['sig','alt1','alt2','climax','win','special'];
+const VOICE_PRI={alt:1,sig:2,climax:3,special:3,win:4};
+function voiceFile(key,kind){return'audio/voices/'+key+'-'+kind+'.mp3';}
+const VOICE_FILES={}; // optional overrides: {'tide:sig':'audio/voices/other.mp3'}
 const VOICES={
- tide:  {pitch:.5,rate:.85,g:'m',sig:'Crush it!',alt:['Drown in it.','The tide rises.'],climax:'Nothing stands against the tide!',win:'Crushed. As promised.'},
- brine: {pitch:.55,rate:.95,g:'m',sig:'Smash it!',alt:['Ha! Break!','Again!'],climax:'Iron and bone!',win:'Too soft!'},
- pixie: {pitch:1.7,rate:1.15,g:'f',sig:'Ooh, pretty!',alt:['Wheee!','Lucky me!'],climax:'Sparkle storm!',win:'That was fun! Again?'},
- velvet:{pitch:.9,rate:.8,g:'f',sig:'Exquisite.',alt:['Caught you.','How delicate.'],climax:'Shatter, darling.',win:'You never stood a chance, sweetheart.'},
- helix: {pitch:1,rate:1.05,g:'m',sig:'Calculated.',alt:['Fascinating.','As predicted.'],climax:'Chain reaction confirmed!',win:'The experiment is complete.'},
- marrow:{pitch:1.1,rate:.8,g:'f',sig:'Judgment.',alt:['Repent.','Kneel.'],climax:'Let the bells toll!',win:'Your sins are counted.'},
- grim:  {pitch:.6,rate:.75,g:'m',sig:'Silence.',alt:['Too slow.','From the shadows.'],climax:'You never saw me.',win:'Rest now.'},
- crowne:{pitch:.8,rate:.9,g:'m',sig:'Bow.',alt:['How common.','Mine, naturally.'],climax:'Long live the crown!',win:'Checkmate, peasant.'},
+ tide:  {special:'Feel the tide!',pitch:.5,rate:.85,g:'m',sig:'Crush it!',alt:['Drown in it.','The tide rises.'],climax:'Nothing stands against the tide!',win:'Crushed. As promised.'},
+ brine: {special:'Ha! Try this!',pitch:.55,rate:.95,g:'m',sig:'Smash it!',alt:['Ha! Break!','Again!'],climax:'Iron and bone!',win:'Too soft!'},
+ pixie: {special:'Surprise!',pitch:1.7,rate:1.15,g:'f',sig:'Ooh, pretty!',alt:['Wheee!','Lucky me!'],climax:'Sparkle storm!',win:'That was fun! Again?'},
+ velvet:{special:'Hold still, darling.',pitch:.9,rate:.8,g:'f',sig:'Exquisite.',alt:['Caught you.','How delicate.'],climax:'Shatter, darling.',win:'You never stood a chance, sweetheart.'},
+ helix: {special:'Variable altered.',pitch:1,rate:1.05,g:'m',sig:'Calculated.',alt:['Fascinating.','As predicted.'],climax:'Chain reaction confirmed!',win:'The experiment is complete.'},
+ marrow:{special:'By divine right.',pitch:1.1,rate:.8,g:'f',sig:'Judgment.',alt:['Repent.','Kneel.'],climax:'Let the bells toll!',win:'Your sins are counted.'},
+ grim:  {special:'Unseen.',pitch:.6,rate:.75,g:'m',sig:'Silence.',alt:['Too slow.','From the shadows.'],climax:'You never saw me.',win:'Rest now.'},
+ crowne:{special:'As I decree.',pitch:.8,rate:.9,g:'m',sig:'Bow.',alt:['How common.','Mine, naturally.'],climax:'Long live the crown!',win:'Checkmate, peasant.'},
  // the player's own voice (device default voice, 'n' = no male/female pick), used unless you bring a roster character's tiles
- you:   {pitch:1.05,rate:1.05,g:'n',sig:'Keep it coming!',alt:['Nice!','There we go!'],climax:'Unstoppable!',win:'Victory! The arena is mine!'}};
-const AM={sfx:null,music:null,voice:null,rev:null,missing:{},clips:{},speakingUntil:0,lastLine:'',mus:null,
+ you:   {special:'My turn!',pitch:1.05,rate:1.05,g:'n',sig:'Keep it coming!',alt:['Nice!','There we go!'],climax:'Unstoppable!',win:'Victory! The arena is mine!'}};
+const AM={sfx:null,music:null,voice:null,rev:null,missing:{},missingReport:[],vbuf:{},loading:{},cur:null,live:0,speakingUntil:0,lastLine:'',mus:null,
   ctx(){if(!S.sound)return null;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();
-    if(!AM.sfx){AM.sfx=AC.createGain();AM.music=AC.createGain();AM.voice=AC.createGain();[AM.sfx,AM.music,AM.voice].forEach(n=>n.connect(AC.destination));
-      const len=Math.floor(AC.sampleRate*2.2),ir=AC.createBuffer(2,len,AC.sampleRate);for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3);}
-      AM.rev=AC.createConvolver();AM.rev.buffer=ir;AM.revOut=AC.createGain();AM.revOut.gain.value=.5;AM.rev.connect(AM.revOut);AM.revOut.connect(AM.sfx);}
-    AM.levels();return AC;}catch(e){return null;}},
-  levels(){if(!AM.sfx)return;const on=S.sound?1:0;AM.sfx.gain.value=on*(S.sfxVol??.8);AM.music.gain.value=on*(S.musicVol??.35);AM.voice.gain.value=on*(S.voiceVol??.8);},
+    if(!AM.sfx){AM.master=AC.createGain();AM.lim=AC.createDynamicsCompressor();
+      // one master output with a limiter, so stacked layers + music + voice never clip
+      AM.lim.threshold.value=-10;AM.lim.knee.value=6;AM.lim.ratio.value=12;AM.lim.attack.value=.003;AM.lim.release.value=.25;AM.master.connect(AM.lim);AM.lim.connect(AC.destination);
+      AM.sfx=AC.createGain();AM.music=AC.createGain();AM.voice=AC.createGain();[AM.sfx,AM.music,AM.voice].forEach(n=>n.connect(AM.master));
+      AC.onstatechange=()=>{if(AC.state!=='running'&&S.sound&&!document.hidden){try{AC.resume();}catch(e){}}}; // wake again after an interruption
+      const len=Math.floor(AC.sampleRate*1.3),ir=AC.createBuffer(2,len,AC.sampleRate);for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3);}
+      AM.rev=AC.createConvolver();AM.rev.buffer=ir;AM.revOut=AC.createGain();AM.revOut.gain.value=.5;AM.rev.connect(AM.revOut);AM.revOut.connect(AM.sfx);AM.levels();}
+    return AC;}catch(e){return null;}},
+  levels(){if(!AM.sfx)return;const on=S.sound?1:0;AM.master.gain.value=on;AM.sfx.gain.value=on*(S.sfxVol??.8);AM.voice.gain.value=on*(S.voiceVol??.8);
+    if(AM.cur&&AC.currentTime<AM.cur.end)AM.duck(AM.cur.end);else{AM.music.gain.cancelScheduledValues(AC.currentTime);AM.music.gain.value=on*(S.musicVol??.35);}},
+  musicLevel(){return(S.sound?1:0)*(S.musicVol??.35);},
   out(t,pan,rev){const g=AC.createGain(),p=AC.createStereoPanner?AC.createStereoPanner():null;
     if(p){p.pan.setValueAtTime(Math.max(-1,Math.min(1,pan||0)),t);g.connect(p);p.connect(AM.sfx);}else g.connect(AM.sfx);
     if(rev){const s=AC.createGain();s.gain.value=rev;g.connect(s);s.connect(AM.rev);}return g;},
   env(g,t,vol,len,att){g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.0002,vol),t+(att||.004));g.gain.exponentialRampToValueAtTime(.0001,t+len);}};
 // --- sound blocks ---
 function nz(t,o){const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AM.out(t,o.pan,o.rev);s.buffer=noiseBuf();f.type=o.type||"bandpass";f.Q.value=o.q||1.2;
-  f.frequency.setValueAtTime(o.f0,t);f.frequency.exponentialRampToValueAtTime(o.f1||o.f0,t+o.len);s.connect(f);f.connect(g);AM.env(g,t,o.vol,o.len,o.att);s.start(t,Math.random()*.4,o.len+.05);}
+  f.frequency.setValueAtTime(o.f0,t);f.frequency.exponentialRampToValueAtTime(o.f1||o.f0,t+o.len);s.connect(f);f.connect(g);AM.env(g,t,o.vol,o.len,o.att);AM.live++;s.onended=()=>AM.live--;s.start(t,Math.random()*.4,o.len+.05);}
 function tn(t,o){const s=AC.createOscillator(),g=AM.out(t,o.pan,o.rev);s.type=o.type||"sine";s.frequency.setValueAtTime(o.f0,t);if(o.f1)s.frequency.exponentialRampToValueAtTime(o.f1,t+o.len);
-  s.connect(g);AM.env(g,t,o.vol,o.len,o.att);s.start(t);s.stop(t+o.len+.05);}
+  s.connect(g);AM.env(g,t,o.vol,o.len,o.att);AM.live++;s.onended=()=>AM.live--;s.start(t);s.stop(t+o.len+.05);}
 function bell(t,o){(o.parts||[1,2.76,5.4,8.93]).forEach((m,i)=>tn(t,{f0:o.f*m,len:o.len/(1+i*.6),vol:o.vol/(1+i*1.3),pan:o.pan,rev:o.rev}));}
 const rnd=(a,b)=>a+Math.random()*(b-a);
 // --- the eight identities: hit (impact), brk (crack/break), deb (debris/extra layer), clx (climax), win (victory sting) ---
@@ -577,8 +587,8 @@ function sndKey(){return PROFILES[bStyle]?bStyle:null;}
 // Your character: the roster character whose tiles you bring (YOUR TILES), otherwise your own voice ('you').
 function playerChar(){const t=myTiles();return t&&VOICES[t]?t:'you';}
 AM.match=function(key,step){const P=PROFILES[key];if(!P||!AM.ctx())return[];AM.lastSfx='match:'+key+':'+step;const t=AC.currentTime+.01,L=layersFor(step),i=Math.min(1,(Math.min(step,8)-1)/6),w=L.includes('wide')?.9:.35;
-  try{P.hit(t,i*.5,rnd(-.2,.2));if(L.includes('hit2'))P.hit(t+.04,i,rnd(-.4,.4));if(L.includes('brk'))P.brk(t+.03,i,rnd(-.5,.5));if(L.includes('deb'))P.deb(t,2+step,w);
-    if(L.includes('hit3'))P.hit(t+.1,1,rnd(-.7,.7));if(L.includes('brk2'))P.brk(t+.12,1,rnd(-.9,.9));if(L.includes('clx'))P.clx(t+.15);}catch(e){}return L;};
+  try{P.hit(t,i*.5,rnd(-.2,.2));if(L.includes('hit2'))P.hit(t+.04,i,rnd(-.4,.4));if(L.includes('brk'))P.brk(t+.03,i,rnd(-.5,.5));if(L.includes('deb')&&AM.live<60)P.deb(t,2+step,w);
+    if(L.includes('hit3'))P.hit(t+.1,1,rnd(-.7,.7));if(L.includes('brk2')&&AM.live<60)P.brk(t+.12,1,rnd(-.9,.9));if(L.includes('clx'))P.clx(t+.15);}catch(e){}return L;};
 AM.victory=function(key){const P=PROFILES[key];if(!P||!AM.ctx())return false;try{P.win(AC.currentTime+.05);}catch(e){}return true;};
 // Your victory: a bright rising fanfare with a cymbal swell and a ringing bell — different from every rival's sting
 AM.playerVictory=function(){if(!AM.ctx())return false;try{const t=AC.currentTime+.05;
@@ -590,23 +600,35 @@ const CV={who:-1,said:{}};
 AM.chainVoice=function(key,who,step){if(CV.who!==who||step===1){CV.who=who;CV.said={};}const vk=voiceFor(step);if(!vk||CV.said[vk])return false;CV.said[vk]=1;return AM.say(key,vk);};
 AM.chainEnd=function(){CV.who=-1;CV.said={};};
 // Stop whatever voice is speaking (a victory line replaces a chain line instead of waiting)
-AM.hush=function(){AM.speakingUntil=0;try{Object.values(AM.clips).forEach(a=>{try{a.pause();}catch(e){}});}catch(e){}try{if(!(window.Android&&Android.speak)&&window.speechSynthesis)speechSynthesis.cancel();}catch(e){}};
+AM.hush=function(){AM.speakingUntil=0;if(AM.cur){try{AM.cur.src.stop();}catch(e){}AM.cur=null;}AM.unduck();};
 // The single end-of-match sequence: yours OR the rival's, never both
 AM.endMatch=function(w){const g0=gen;if(AM.endTimer)clearTimeout(AM.endTimer);
   if(w==="YOU"){const k=playerChar();AM.playerVictory();AM.lastVictory='player:'+k;AM.endTimer=setTimeout(()=>{if(gen===g0){AM.hush();AM.say(k,'win');}},600);return AM.lastVictory;}
   const k=RIVALS[arenaI].tiles;AM.victory(k);AM.lastVictory='rival:'+k;AM.endTimer=setTimeout(()=>{if(gen===g0){AM.hush();AM.say(k,'win');}},600);return AM.lastVictory;};
 // Voice: milestones only, never two at once
 function voiceFor(step){return step>=8?'climax':step===5?'sig':step===3?'alt':null;}
-AM.say=function(key,kind){const V=VOICES[key];if(!V||!S.sound||(S.voiceVol??.8)<=0)return false;const now=Date.now();if(now<AM.speakingUntil)return false;
-  const text=kind==='sig'?V.sig:kind==='climax'?V.climax:kind==='win'?V.win:V.alt[Math.floor(Math.random()*V.alt.length)];
-  AM.speakingUntil=now+900+text.length*80;AM.lastLine=text;const file=VOICE_FILES[key+':'+kind];
-  if(file&&!AM.missing[file]){try{let a=AM.clips[file];if(!a){a=new Audio(file);a.preload='auto';a.onerror=()=>{AM.missing[file]=1;AM.tts(V,text);};AM.clips[file]=a;}
-    a.volume=Math.min(1,S.voiceVol??.8);a.currentTime=0;const pr=a.play();if(pr&&pr.catch)pr.catch(()=>{AM.missing[file]=1;AM.tts(V,text);});return text;}catch(e){AM.missing[file]=1;}}
-  AM.tts(V,text);return text;};
-AM.tts=function(V,text){try{if(window.Android&&Android.speak){Android.speak(text,V.pitch,V.rate,S.voiceVol??.8);return;}
-  if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.pitch=Math.min(2,V.pitch);u.rate=V.rate;u.volume=Math.min(1,S.voiceVol??.8);
-  const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));const pick=V.g==='n'?null:vs.find(v=>V.g==='f'?/female|woman|zira|samantha|victoria|karen|moira|tessa|fiona/i.test(v.name):/male|man|david|daniel|alex|fred|george|rishi/i.test(v.name)&&!/female/i.test(v.name));
-  if(pick)u.voice=pick;speechSynthesis.speak(u);}catch(e){}};
+// Load a character's clips ahead of time (match start), decoded into the game's audio engine so they play instantly
+function loadBytes(url){return fetch(url).then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer();}).catch(()=>new Promise((res,rej)=>{const x=new XMLHttpRequest();x.open('GET',url);x.responseType='arraybuffer';x.onload=()=>(x.status===200||x.status===0)&&x.response&&x.response.byteLength?res(x.response):rej(new Error('missing'));x.onerror=()=>rej(new Error('missing'));x.send();}));}
+AM.clipUrl=function(key,kind){return VOICE_FILES[key+':'+kind]||voiceFile(key,kind);};
+AM.loadVoices=function(keys){if(!AM.ctx())return Promise.resolve();const jobs=[];
+  for(const key of keys)if(VOICES[key])for(const kind of VOICE_KINDS){const url=AM.clipUrl(key,kind);if(AM.vbuf[url]||AM.loading[url]||AM.missing[url])continue;
+    AM.loading[url]=loadBytes(url).then(b=>new Promise((res,rej)=>AC.decodeAudioData(b,res,rej))).then(buf=>{AM.vbuf[url]=buf;}).catch(()=>AM.markMissing(url)).finally(()=>{delete AM.loading[url];});jobs.push(AM.loading[url]);}
+  return Promise.all(jobs);};
+AM.markMissing=function(url){if(!AM.missing[url]){AM.missing[url]=1;AM.missingReport.push(url);try{console.warn('Merge Titans: missing voice clip',url);}catch(e){}}};
+// Music dips under a voice, then comes back (never stops)
+AM.duck=function(until){if(!AM.music)return;const g=AM.music.gain,t=AC.currentTime,base=AM.musicLevel();g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(base*.3,t+.12);g.setValueAtTime(base*.3,until);g.linearRampToValueAtTime(base,until+.4);};
+AM.unduck=function(){if(!AM.music||!AC)return;const g=AM.music.gain,t=AC.currentTime;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(AM.musicLevel(),t+.3);};
+// Play a line: one at a time; a more important line (win > special/climax > signature > other) replaces a less important one
+AM.say=function(key,kind){const V=VOICES[key];if(!V||!S.sound||(S.voiceVol??.8)<=0||!AM.ctx())return false;
+  const pri=VOICE_PRI[kind]||1,file=kind==='alt'?(Math.random()<.5?'alt1':'alt2'):kind,now=AC.currentTime;
+  if(AM.cur&&now<AM.cur.end){if(pri<=AM.cur.pri)return false;try{AM.cur.src.stop();}catch(e){}AM.cur=null;}
+  const text=kind==='sig'?V.sig:kind==='climax'?V.climax:kind==='win'?V.win:kind==='special'?V.special:file==='alt1'?V.alt[0]:V.alt[1];
+  const url=AM.clipUrl(key,file),buf=AM.vbuf[url];
+  if(!buf){if(AM.missing[url]){try{PROFILES[key]&&PROFILES[key].hit(now+.01,.6,0);}catch(e){}AM.lastLine='('+key+' sound)';return'missing';}
+    AM.loadVoices([key]);return false;} // still loading: skip this line rather than play it late
+  const src=AC.createBufferSource();src.buffer=buf;src.connect(AM.voice);src.start(now);
+  AM.cur={src,pri,end:now+buf.duration};src.onended=()=>{if(AM.cur&&AM.cur.src===src)AM.cur=null;};
+  AM.duck(now+buf.duration);AM.speakingUntil=Date.now()+buf.duration*1000;AM.lastLine=text;return text;};
 // Music: a slow gothic drone with a far-off bell, only during Arena matches, on its own volume
 AM.musicOn=function(){if(AM.mus||!AM.ctx())return;try{const t=AC.currentTime,lp=AC.createBiquadFilter();lp.type="lowpass";lp.frequency.value=420;lp.connect(AM.music);
   const oscs=[55,82.4,110.5].map((f,k)=>{const o=AC.createOscillator(),g=AC.createGain();o.type="sawtooth";o.frequency.value=f;o.detune.value=(k-1)*7;g.gain.value=.05;o.connect(g);g.connect(lp);o.start(t);return o;});
@@ -681,6 +703,7 @@ function clearState(){try{localStorage.removeItem('mt_game');}catch(e){}}
 function continueGame(){
   const g=loadState();if(!g)return showMenu();
   ({mode,grid,maxN,turn,players,undoSnap,undoUsed,gameDiff,gameLen}=g);arenaI=g.arenaI||0;bStyle=g.bStyle||null;blockK=g.blockK||null;spMode=null;selK=-1;
+  if(mode===3)AM.loadVoices([RIVALS[arenaI].tiles,playerChar()]);
   players.forEach(p=>p.tiles=p.tiles.map(t=>t==='bomb'?'x2':t));
   gameOver=false;busy=false;gen++;
   hideAll();renderPlayers();renderGrid();renderHint();
@@ -759,7 +782,7 @@ async function cpuMove(){
   let act=null;
   if(rv&&!players[1].spUsed&&players[1].sp!=='UNDO'&&players[1].sp!=='BLOCK'){
     const sp=cpuSpecial(players[1].sp,grid,card,maxN,pick);
-    if(sp){players[1].spUsed=true;showPop(rv.name+": "+players[1].sp,"callout");sfx.special();
+    if(sp){players[1].spUsed=true;showPop(rv.name+": "+players[1].sp,"callout");sfx.special();AM.say(rv.tiles,'special');
       if(sp.kind==='REROLL'){players[1].tiles[0]=randCard(maxN);renderPlayers();await sleep(600);if(my!==gen)return;return cpuMove();}
       if(sp.kind==='DOUBLE'){players[1].dbl=true;renderPlayers();}
       else{act=sp;pick={r:sp.r,c:sp.c};}}
@@ -802,7 +825,7 @@ function spText(){const k=spMode.kind;
   return({SHIFT:'tap a tile to add +1',TIDE:'tap a tile: its whole row goes +1',BLOCK:'tap a tile to lock it',SWAP:selK>=0?'tap a tile next to it to swap':'tap the first tile to swap',WILD:'tap a tile to play '+cl(spMode.card)})[k];}
 function useSpecial(){
   if(mode!==3||busy||gameOver||isCPU()||turn%2!==0)return;const p=players[0];if(!p.sp||p.spUsed)return;
-  sfx.special();
+  sfx.special();if(mode===3)AM.say(playerChar(),'special');
   if(p.sp==='REROLL'){if(!p.tiles.length)return;p.spUsed=true;p.tiles[0]=randCard(maxN);showPop("REROLL","callout");}
   else if(p.sp==='DOUBLE'){p.spUsed=true;p.dbl=true;showPop("NEXT MOVE ×2","callout");}
   else if(p.sp!=='UNDO'){spMode={kind:p.sp,card:null};selK=-1;}
@@ -903,7 +926,7 @@ function showHow(){
   <p><b style="color:#FFD23F">UNDO:</b> In games against the computer you get one undo per game.</p><p><b style="color:#FFD23F">ARENA:</b> Play any of 8 rivals: Brinehorn, Pixie Glade, Black Velvet, Doctor Helix, Sister Marrow, Grim Hallow, Lord Crowne, and the champion, Red Tide. Each match starts with a spin: the board uses YOUR TILES or THEIR TILES. You and the rival each bring one special tile (⚡) to use once. Pick your special on the Arena screen.</p></div>
   <button class="small" onclick="showMenu()">BACK</button>`;
 }
-document.addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;S[b.dataset.k]=JSON.parse(b.dataset.v);save('mg_settings',S);sfx.tap();if(!document.getElementById("settings").hidden)showSettings();else showMenu();});
+document.addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;S[b.dataset.k]=JSON.parse(b.dataset.v);save('mg_settings',S);if(AM.sfx)AM.levels();sfx.tap();if(!document.getElementById("settings").hidden)showSettings();else showMenu();});
 function startGame(m,noSave){
   mode=m;gameLen=S.length;gameDiff=m===3?RIVALS[arenaI].diff:S.diff;grid=makeGrid();maxN=START_MAX;turn=0;busy=false;gameOver=false;undoSnap=null;undoUsed=false;gen++;
   const n=m===3?["YOU",RIVALS[arenaI].name]:m===1?["YOU","CPU"]:["P1","P2"];
@@ -912,7 +935,7 @@ function startGame(m,noSave){
   bStyle=myTiles();if(typeof AM!=='undefined'){AM.chainEnd();if(AM.endTimer)clearTimeout(AM.endTimer);}
   if(!noSave)saveState();
   hideAll();renderPlayers();renderGrid();renderHint();
-  if(m===3){tileSpin();AM.musicOn();}else AM.musicOff();
+  if(m===3){tileSpin();AM.musicOn();AM.loadVoices([RIVALS[arenaI].tiles,playerChar()]);}else AM.musicOff();
 }
 // Arena: short spin decides whose tiles the board uses (50/50)
 async function tileSpin(){

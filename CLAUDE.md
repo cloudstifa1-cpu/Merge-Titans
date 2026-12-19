@@ -10,7 +10,7 @@ Merge-number battle game: APK + browser version (Cloudflare Worker `merge-titans
 - #board → `index.html`: grep `drawBoard`, `mergeOnce`, `refill`
 - #arena → `index.html`: grep `RIVALS`, `showArena`, `persona`, `arenaEnd`, `TSTYLE`, `styledTile`, `tileSpin`, `SPECIALS`, `useSpecial`, `spTap`, `cpuSpecial`, `cpuBlock`
 - #tests → `tests/run-tests.js` (Playwright; set PW_CHROME to a local Chrome if needed)
-- #audio → `index.html`: grep `AM=`, `PROFILES`, `layersFor`, `VOICES`, `voiceFor`, `VOICE_FILES`
+- #audio → `index.html`: grep `AM=`, `PROFILES`, `layersFor`, `VOICES`, `voiceFor`, `AM.loadVoices`, `AM.say`, `AM.duck`, `VOICE_PRI`; clips in `audio/voices` (made by `tools/voices/make_voices.py`)
 - #arena plan → `ARENA.md` (Phases 1-3) + `art/arena/`
 - #gaps → `GAPS.md`
 - #hist → `NOTES.md`: grep by date or word, never read whole
