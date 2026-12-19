@@ -28,4 +28,4 @@ Merge-number battle game: APK + browser version (Cloudflare Worker `merge-titans
 - Notes-only (.md) commits don't run Actions.
 
 ## Next
-- Arena Phases 1-3 done. Raven plays Arena, then pick from GAPS.md (rival portraits as Raven draws them).
+- Arena done (all rivals open). Raven reviews the look; more tile sets from Raven's pictures go in `TSTYLE`.

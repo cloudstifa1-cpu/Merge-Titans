@@ -129,9 +129,11 @@ const path = require('path');
       const keepAR = JSON.stringify(AR), keepWin = S.winBy; S.winBy = 'score';
       AR = { open: 1, rec: [], champ: false };
       showArena(); const cards = document.querySelectorAll('#arena .rival');
-      t('arena screen: 8 rival cards, only the first unlocked', cards.length === 8 && !cards[0].disabled && [...cards].slice(1).every(c => c.disabled));
+      t('arena screen: 8 rival cards, all open (Raven: no unlocking)', cards.length === 8 && [...cards].every(c => !c.disabled));
+      t('Red Tide\'s portrait shows on the arena screen', [...document.querySelectorAll('#arena img.pic')].some(im => /red-tide-portrait/.test(im.src)));
       t('arena title big and fits', titleOk());
-      mode = 2; startArena(1); t('locked rival can\'t be started', mode === 2);
+      startArena(7, 'UNDO'); t('the champion can be played right away', mode === 3 && players[1].name === 'RED TIDE');
+      renderPlayers(); t('rival portrait shows in the match', /red-tide-portrait/.test(document.getElementById('players').innerHTML));
       startArena(0); t('arena match: YOU vs the rival at the rival\'s level', mode === 3 && players[1].name === 'PIP EMBER' && gameDiff === 'medium' && isCPU() === false);
       // a loss doesn't unlock, a win unlocks the next and saves
       players[0].score = 10; players[1].score = 50; gameOver = true; finishGame();
@@ -195,14 +197,16 @@ const path = require('path');
     let draws = true, cont = true, minC = 99;
     for (const st of Object.keys(TSTYLE)) for (let v = 1; v <= 20; v++) {
       const cv = tileImage(v, st); if (!cv || !cv.width) { draws = false; continue; }
-      const c = contrast(NUMCOL, styleFill(st, v)); minC = Math.min(minC, c); if (c < 7) cont = false;
+      const c = contrast(numColor(st), styleFill(st, v)); minC = Math.min(minC, c); if (c < 7) cont = false;
       const d = cv.getContext('2d').getImageData(Math.round((PAD + TSTYLE[st].rim + 6) * DPR), Math.round((PAD + CELL / 2) * DPR), 1, 1).data;
       const hx = '#' + [d[0], d[1], d[2]].map(x => x.toString(16).padStart(2, '0')).join('');
-      if (d[3] < 200) draws = false; if (contrast(NUMCOL, hx) < 7) cont = false;
+      if (d[3] < 200) draws = false; if (contrast(numColor(st), hx) < 7) cont = false;
     }
     t('every style draws every number 1 to 20', draws);
     t('numbers pass the 7:1 contrast check on every style (lowest ' + minC.toFixed(1) + ')', cont);
-    t('numbers are bright cream, never red', NUMCOL === '#FFF6E0');
+    t('numbers are bright cream or gold, never red', NUMCOL === '#FFF6E0' && numColor('gold') === '#E2B44E');
+    { const keep = S.tiles; S.tiles = 'gold'; startGame(1, true); t('BLACK & GOLD setting: your board uses gold tiles', bStyle === 'gold'); S.tiles = 'classic'; startGame(1, true); t('CLASSIC setting: your normal tiles', bStyle === null); S.tiles = keep; }
+    showSettings(); t('settings has YOUR TILES with BLACK & GOLD', /YOUR TILES/.test(document.getElementById('settings').innerText) && /BLACK & GOLD/.test(document.getElementById('settings').innerText));
     t('styled tiles differ from your tiles', tileImage(5, 'tide').toDataURL() !== tileImage(5, null).toDataURL());
     // spin sets the board to the rival's tiles or yours
     AR.open = 8; const real = rollTiles;
@@ -224,13 +228,14 @@ const path = require('path');
     const keepWin = S.winBy; S.winBy = 'score';
     t('8 specials, each rival brings one', Object.keys(SPECIALS).length === 8 && RIVALS.every(R => SPECIALS[R.sp]));
     AR = { open: 8, rec: [], champ: false, last: 'UNDO' };
-    t('you start with only UNDO', spUnlocked().join() === 'UNDO');
+    t('every special is open', spUnlocked().length === 8);
     AR.rec[0] = [1, 0]; AR.rec[3] = [1, 0];
-    t('beating a rival adds their special', spUnlocked().join() === 'UNDO,SHIFT,DOUBLE');
-    startArena(1); t('choice screen lists unlocked specials', /SPECIAL/.test(document.getElementById('arena').innerText) && document.querySelectorAll('#arena .sppick .chip').length === 3 && mode !== 3 || document.getElementById('arena').hidden === false);
+    showSpPick(); t('special screen lists all 8', document.querySelectorAll('#arena .sppick .chip').length === 8);
+    setSp('SHIFT'); t('picked special is saved and shown', AR.last === 'SHIFT' && /SHIFT/.test(document.getElementById('arena').innerText));
+    startArena(1); await tick(); t('tapping a rival starts the match with your saved special', mode === 3 && players[0].sp === 'SHIFT');
     startArena(1, 'SHIFT'); await tick();
     t('match starts with your pick and their special', mode === 3 && players[0].sp === 'SHIFT' && players[1].sp === 'REROLL' && !players[0].spUsed);
-    t('locked special can\'t be smuggled in', (() => { startArena(1, 'TIDE'); return players[0].sp === 'UNDO'; })());
+    t('unknown special falls back to UNDO', (() => { startArena(1, 'NOPE'); return players[0].sp === 'UNDO'; })());
     await tick();
     const setup = (sp, g) => { startArena(0, 'UNDO'); players[0].sp = sp; players[0].spUsed = false; grid = g.map(r => [...r]); maxN = 7; turn = 0; busy = false; spMode = null; selK = -1; blockK = null; renderHint(); };
     const merge3 = [[1,2,1,2,1],[2,1,2,1,2],[4,4,3,1,2],[1,2,1,2,1],[2,1,2,1,2]];
