@@ -87,6 +87,16 @@
     .rival .rn{font-size:13px;font-weight:900;color:#fff;}.rival .rt{font-size:10px;font-weight:700;color:#F2E6C8;letter-spacing:.06em;margin-top:2px;}.rival .rl{font-size:10px;color:#fff;margin-top:4px;line-height:1.5;}
     .roll{position:fixed;top:45%;left:50%;transform:translate(-50%,-50%);padding:14px 22px;border-radius:14px;background:rgba(3,3,10,.94);border:3px solid #FFD23F;color:#fff;font-family:'Orbitron',monospace;font-size:22px;font-weight:900;letter-spacing:.08em;text-align:center;z-index:900;pointer-events:none;white-space:nowrap;}
     .roll .rs{font-size:11px;font-weight:700;margin-top:6px;letter-spacing:.12em;}
+    .rcar{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;touch-action:pan-x;width:min(350px,100%);padding:8px 4px;scrollbar-width:none;}
+    .rcar::-webkit-scrollbar{display:none;}
+    .rival.rcard{flex:0 0 calc((100% - 16px)/3);max-width:118px;aspect-ratio:1;scroll-snap-align:center;position:relative;flex-direction:column;justify-content:flex-end;gap:0;padding:0;border-radius:10px;border:2px solid var(--ac);background:linear-gradient(rgba(0,0,0,.25),rgba(0,0,0,.55)),var(--plate) center/cover;overflow:hidden;transition:transform .15s;}
+    .rival.rcard .pic{position:absolute;left:50%;top:8%;transform:translateX(-50%);width:62%;height:62%;border-radius:10px;border:2px solid var(--ac);box-shadow:0 2px 8px #000;}
+    .rival.rcard .rn{position:relative;width:100%;padding:3px 2px 4px;background:linear-gradient(transparent,rgba(0,0,0,.9) 40%);font-size:9px;letter-spacing:.04em;text-align:center;line-height:1.15;text-shadow:0 1px 2px #000;}
+    .rival.rcard.sel{outline:3px solid #FFD23F;outline-offset:1px;box-shadow:0 0 14px #FFD23F;transform:scale(1.03);}
+    .rchk{position:absolute;top:3px;right:4px;width:18px;height:18px;border-radius:50%;background:#FFD23F;color:#0a0a14;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center;}
+    .rdet{display:flex;align-items:center;gap:10px;width:min(340px,100%);padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.06);border:2px solid rgba(255,255,255,.5);text-align:left;margin:4px 0 8px;}
+    .rdet .tprev{width:48px;height:48px;flex:none;}
+    .rdet .rn{font-size:13px;font-weight:900;color:#fff;}.rdet .rt{font-size:10px;font-weight:700;color:#F2E6C8;letter-spacing:.06em;margin-top:2px;}.rdet .rl{font-size:10px;color:#fff;margin-top:4px;line-height:1.5;}
     .rival .tprev{width:40px;height:40px;flex:none;margin-left:auto;}
     .tnote{font-size:10px;color:#FFD23F;letter-spacing:.14em;margin-bottom:4px;font-weight:700;}
     .phead{flex-wrap:wrap;row-gap:2px;}
@@ -932,13 +942,21 @@ function showMenu(){
   <div class="stats">BEST SCORE ${ST.best1p.toLocaleString()}<br/>vs CPU (${d.toUpperCase()}): ${rec[0]} WIN${rec[0]===1?'':'S'} · ${rec[1]} LOSS${rec[1]===1?'':'ES'}</div>`;
 }
 function rivalPic(R,locked){return locked?'<div class="pic">🔒</div>':R.img?`<img class="pic" src="${R.img}" alt="">`:`<div class="pic" style="background:${R.col}">${R.name.split(' ').map(w=>w[0]).join('')}</div>`;}
+// Rival select (2026-12-19): a row of square character cards you swipe left/right; tap one to choose, tap it again (or FIGHT) to start
 function showArena(){
   hideAll();const el=document.getElementById("arena");el.hidden=false;
-  el.innerHTML=`<h2>ARENA</h2><div class="arena-note">Pick any rival. Your special: <b style="color:#FFD23F">${spUnlocked().includes(AR.last)?AR.last:'UNDO'}</b> <button class="restart-btn sp-btn" onclick="showSpPick()">change</button></div><div class="rivals">`+RIVALS.map((R,i)=>{
-    const locked=false,rec=AR.rec[i]||[0,0],next=false;
-    return`<button class="rival${locked?" locked":""}${next?" next":""}" ${locked?"disabled":`onclick="startArena(${i})"`}>${rivalPic(R,locked)}<div><div class="rn">${i+1}. ${R.name}</div><div class="rt">${R.title}</div><div class="rl">${R.lvl}<br/>${locked?"LOCKED":"WINS "+rec[0]+" · LOSSES "+rec[1]}</div></div>${locked?"":`<img class="tprev" alt="" src="${tilePrev(R.tiles)}">`}</button>`;}).join("")+
-  `</div><button class="small" onclick="showMenu()">BACK</button>`;
+  const sel=Math.max(0,Math.min(RIVALS.length-1,AR.sel??0));
+  el.innerHTML=`<h2>ARENA</h2><div class="arena-note">Swipe to see every rival. Your special: <b style="color:#FFD23F">${spUnlocked().includes(AR.last)?AR.last:'UNDO'}</b> <button class="restart-btn sp-btn" onclick="showSpPick()">change</button></div>
+  <div class="rcar" id="rcar">`+RIVALS.map((R,i)=>`<button class="rival rcard${i===sel?' sel':''}" onclick="pickRival(${i})" style="--ac:${R.col};--plate:url(${platePic(R.tiles)})" aria-label="${R.name}">${rivalPic(R,false)}<div class="rn">${R.name}</div>${i===sel?'<span class="rchk">✓</span>':''}</button>`).join("")+
+  `</div><div class="rdet" id="rdet">${rivalDetail(sel)}</div><button class="play-again" id="rfight" onclick="startArena(AR.sel??0)">FIGHT ${RIVALS[sel].name}</button><button class="small" onclick="showMenu()">BACK</button>`;
+  const car=document.getElementById('rcar'),c=car.children[sel];if(c)car.scrollLeft=c.offsetLeft-(car.clientWidth-c.offsetWidth)/2;
 }
+function rivalDetail(i){const R=RIVALS[i],rec=AR.rec[i]||[0,0];
+  return`<img class="tprev" alt="" src="${tilePrev(R.tiles)}"><div><div class="rn">${i+1}. ${R.name}</div><div class="rt">${R.title}</div><div class="rl">${R.lvl}<br/>WINS ${rec[0]} · LOSSES ${rec[1]} · ⚡ ${R.sp}</div></div>`;}
+function pickRival(i){if(i<0||i>=RIVALS.length)return;if((AR.sel??0)===i&&document.querySelector('#rcar .rcard.sel'))return startArena(i);
+  AR.sel=i;save('mt_arena',AR);sfx.tap();
+  document.querySelectorAll('#rcar .rcard').forEach((c,k)=>{c.classList.toggle('sel',k===i);const ck=c.querySelector('.rchk');if(k===i&&!ck)c.insertAdjacentHTML('beforeend','<span class="rchk">✓</span>');if(k!==i&&ck)ck.remove();});
+  document.getElementById('rdet').innerHTML=rivalDetail(i);document.getElementById('rfight').textContent='FIGHT '+RIVALS[i].name;}
 function tilePrev(st){try{return tileImage(7,st).toDataURL();}catch(e){return;}}
 function startArena(i,sp){if(i<0||i>=RIVALS.length)return;const l=spUnlocked();
   sp=sp||AR.last;

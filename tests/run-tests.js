@@ -222,7 +222,7 @@ const path = require('path');
     rollTiles = () => 'yours'; startArena(7, 'UNDO'); await new Promise(r => setTimeout(r, 50));
     t('YOUR TILES: board uses your tiles', bStyle === null && !busy);
     rollTiles = real;
-    showArena(); t('arena cards show each unlocked rival\'s tiles', document.querySelectorAll('#arena .tprev').length === 8);
+    showArena(); t('arena cards show each rival\'s tile look (their plate behind the card)', [...document.querySelectorAll('#arena .rcard')].every((c, i) => c.getAttribute('style').includes(RIVALS[i].col) && /url\(data:image/.test(c.getAttribute('style'))) && document.querySelectorAll('#rdet .tprev').length === 1);
     localStorage.removeItem('mt_arena'); AR = { open: 1, rec: [], champ: false }; clearState();
     return out;
   });
@@ -320,8 +320,9 @@ const path = require('path');
     t('every rival tile style renders numbers 1 to 20', ok);
     t('each rival\'s tiles look different', new Set(RIVALS.map(R => tileImage(7, R.tiles).toDataURL())).size === 8);
     AR.open = 8; showArena(); const cards = [...document.querySelectorAll('#arena .rival')];
-    t('arena cards: portrait, name, difficulty, record, tile preview for each', cards.length === 8 && cards.every((c, i) => c.querySelector('img.pic') && c.querySelector('img.pic').src.includes(RIVALS[i].img.split('/').pop()) && c.innerText.includes(RIVALS[i].name) && c.innerText.includes(RIVALS[i].lvl.split(' ')[0]) && /WINS/.test(c.innerText) && c.querySelector('.tprev')));
-    t('tile preview matches the rival', cards.every((c, i) => c.querySelector('.tprev').src === tilePrev(RIVALS[i].tiles)));
+    t('every card: portrait and name', cards.length === 8 && cards.every((c, i) => c.querySelector('img.pic') && c.querySelector('img.pic').src.includes(RIVALS[i].img.split('/').pop()) && c.innerText.includes(RIVALS[i].name)));
+    const det = RIVALS.map((R, i) => { AR.sel = -1; pickRival(i); const d = document.getElementById('rdet'); return d.innerText.includes(R.name) && d.innerText.includes(R.lvl.split(' ')[0]) && /WINS/.test(d.innerText) && d.querySelector('.tprev').src === tilePrev(R.tiles); });
+    t('choosing a card shows its difficulty, record and matching tile sample (' + det.map(x => x ? 'Y' : 'N').join('') + ')', det.every(x => x));
     // audio
     t('8 sound identities and 8 voices', RIVALS.every(R => PROFILES[R.tiles] && VOICES[R.tiles]));
     t('every voice has a signature line and at least two others', Object.values(VOICES).every(V => V.sig && V.alt.length >= 2 && V.climax && V.win) && VOICES.tide.sig === 'Crush it!');
@@ -421,6 +422,26 @@ const path = require('path');
     return out;
   });
   results.push(...pan);
+  // Rival select (2026-12-19): swipeable row of square cards
+  const car = await pg.evaluate(async () => {
+    const out = []; const t = (n, ok) => out.push([n, !!ok]);
+    AR.sel = 0; showArena(); const rc = document.getElementById('rcar'), C = [...rc.querySelectorAll('.rcard')];
+    { const tops = C.map(c => c.getBoundingClientRect().top); t('all 8 characters are cards in one row', C.length === 8 && Math.max(...tops) - Math.min(...tops) < 6); }
+    t('cards are square', C.every(c => { const r = c.getBoundingClientRect(); return Math.abs(r.width - r.height) < 2; }));
+    t('at least 3 cards show at once on a phone', C.filter(c => { const r = c.getBoundingClientRect(), q = rc.getBoundingClientRect(); return r.left >= q.left - 1 && r.right <= q.right + 1; }).length >= 3);
+    t('the row swipes left and right', rc.scrollWidth > rc.clientWidth + 50 && getComputedStyle(rc).overflowX === 'auto' && getComputedStyle(rc).touchAction.includes('pan-x'));
+    rc.scrollLeft = rc.scrollWidth; await new Promise(r => setTimeout(r, 50)); t('swiping reaches Red Tide at the end', rc.scrollLeft > 0 && C[7].getBoundingClientRect().right <= rc.getBoundingClientRect().right + 2);
+    pickRival(4); t('tapping a card selects it (gold outline + check), only one at a time', C[4].classList.contains('sel') && C[4].querySelector('.rchk') && C.filter(c => c.classList.contains('sel')).length === 1 && AR.sel === 4);
+    t('FIGHT button names the chosen rival', /SISTER MARROW/.test(document.getElementById('rfight').textContent));
+    t('the choice is remembered', JSON.parse(localStorage.getItem('mt_arena')).sel === 4);
+    showArena(); t('reopening the screen keeps your choice and scrolls it into view', document.querySelectorAll('#rcar .rcard')[4].classList.contains('sel') && document.getElementById('rcar').scrollLeft > 0);
+    document.querySelectorAll('#rcar .rcard')[4].click(); await new Promise(r => setTimeout(r, 50));
+    t('tapping the chosen card again starts the match', mode === 3 && arenaI === 4);
+    showArena(); document.getElementById('rfight').click(); t('FIGHT starts the chosen rival', mode === 3 && arenaI === 4);
+    localStorage.removeItem('mt_arena'); AR = { open: 1, rec: [], champ: false, last: 'UNDO' }; clearState(); showMenu();
+    return out;
+  });
+  results.push(...car);
   { const p2 = await b.newPage({ viewport: { width: 412, height: 915 } }); await p2.goto('file://' + require('path').resolve(__dirname, '..', 'index.html')); await p2.waitForTimeout(3600);
     const fit = await p2.evaluate(async () => { AR.open = 8; startArena(7, 'UNDO'); await new Promise(r => setTimeout(r, 3000)); const P = [...document.querySelectorAll('.apanel')]; return P.length === 2 && P.every(x => x.getBoundingClientRect().right <= innerWidth + .5) && P[1].getBoundingClientRect().bottom <= innerHeight; });
     results.push(['panels fit a bigger phone too (412 x 915)', fit]); await p2.close(); }
@@ -487,9 +508,9 @@ const path = require('path');
     let ok = true; try { AM.playerVictory(); } catch (e) { ok = false; } t('your victory fanfare plays without errors', ok);
     // arena cards
     AR.open = 8; showArena(); const cards = [...document.querySelectorAll('#arena .rival')];
-    t('every arena card shows the title under the name', cards.length === 8 && cards.every((c, i) => { const n = c.querySelector('.rn'), tt = c.querySelector('.rt'); return tt && tt.textContent === RIVALS[i].title && n.nextElementSibling === tt; }));
-    t('cards keep portrait, difficulty and tile sample', cards.every((c, i) => c.querySelector('img.pic') && c.innerText.includes(RIVALS[i].lvl) && c.querySelector('.tprev').src === tilePrev(RIVALS[i].tiles)));
-    t('title text is bright', getComputedStyle(cards[0].querySelector('.rt')).color === 'rgb(242, 230, 200)');
+    const tit = RIVALS.map((R, i) => { AR.sel = -1; pickRival(i); const d = document.getElementById('rdet'), n = d.querySelector('.rn'), tt = d.querySelector('.rt'); return tt && tt.textContent === R.title && n.nextElementSibling === tt && d.innerText.includes(R.lvl); });
+    t('the chosen rival shows its title under the name', cards.length === 8 && tit.every(x => x));
+    t('title text is bright', getComputedStyle(document.querySelector('#rdet .rt')).color === 'rgb(242, 230, 200)');
     // five tile designs for every character, same size
     const designs = RIVALS.map(R => new Set([1,2,3,4,5].map(v => { tileImg = {}; const c = tileImage(v, R.tiles), x = document.createElement('canvas'); x.width = c.width; x.height = c.height; const g = x.getContext('2d'); g.drawImage(c, 0, 0);
       const d = g.getImageData(0, 0, c.width, Math.round(c.height * .3)).data; let h = 0; for (let i = 0; i < d.length; i += 97) h = (h * 31 + d[i]) >>> 0; return h; })).size);

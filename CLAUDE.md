@@ -29,4 +29,4 @@ Merge-number battle game: APK + browser version (Cloudflare Worker `merge-titans
 - Notes-only (.md) commits don't run Actions.
 
 ## Next
-- Gothic roster + character audio done (ARENA.md bottom). Raven reviews; recorded voice clips go in `VOICE_FILES`.
+- Arena redesign steps 1-4 done (sound + voices, 4-face-up hand, panels, swipe rival select). Raven reviews on the phone; then APK when she asks.
