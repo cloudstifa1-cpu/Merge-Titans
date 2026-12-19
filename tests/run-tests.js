@@ -133,7 +133,7 @@ const path = require('path');
       t('Red Tide\'s portrait shows on the arena screen', [...document.querySelectorAll('#arena img.pic')].some(im => /red-tide-portrait/.test(im.src)));
       t('arena title big and fits', titleOk());
       startArena(7, 'UNDO'); t('the champion can be played right away', mode === 3 && players[1].name === 'RED TIDE');
-      renderPlayers(); t('rival portrait shows in the match', /red-tide-portrait/.test(document.getElementById('players').innerHTML));
+      renderPlayers(); t('rival portrait shows in the match', /red-tide-portrait/.test(document.getElementById('players2').innerHTML));
       startArena(0); t('arena match: YOU vs the rival at the rival\'s level', mode === 3 && players[1].name === 'BRINEHORN' && gameDiff === 'medium' && isCPU() === false);
       // a loss doesn't unlock, a win unlocks the next and saves
       players[0].score = 10; players[1].score = 50; gameOver = true; finishGame();
@@ -246,10 +246,10 @@ const path = require('path');
     const merge3 = [[1,2,1,2,1],[2,1,2,1,2],[4,4,3,1,2],[1,2,1,2,1],[2,1,2,1,2]];
     // SHIFT: +1 without using the card
     setup('SHIFT', merge3); await tick(); let c0 = players[0].tiles[0], n0 = players[0].tiles.length;
-    t('special button shows on your turn', /⚡ SHIFT/.test(document.getElementById('hint').innerText));
+    renderPlayers(); t('special card in your panel is ready on your turn', /SHIFT/.test((document.querySelector('#players .spcard.ready') || {}).innerText || ''));
     useSpecial(); await handleClick(2, 2);
     t('SHIFT: +1 makes the merge, card kept, used once', players[0].score > 0 && players[0].tiles[0] === c0 && players[0].tiles.length >= n0 && players[0].spUsed && turn === 1);
-    turn = 0; busy = false; renderHint(); t('used special: button gone', !/⚡ SHIFT/.test(document.getElementById('hint').innerText));
+    turn = 0; busy = false; renderHint(); renderPlayers(); t('used special: card shows USED', document.querySelector('#players .spcard').classList.contains('used') && /USED/.test(document.querySelector('#players .spcard').innerText));
     useSpecial(); t('can\'t use it twice', spMode === null);
     // TIDE / SWAP helpers
     t('TIDE: every tile in the row goes +1', tideRow(merge3, 2)[2].join() === '5,5,4,2,3' && tideRow(merge3, 2)[1].join() === merge3[1].join());
@@ -366,13 +366,13 @@ const path = require('path');
     const out = []; const t = (n, ok) => out.push([n, !!ok]); const tick = () => new Promise(r => setTimeout(r, 30));
     const keepWin = S.winBy; S.winBy = 'score'; AR.open = 8;
     startArena(0, 'UNDO'); await tick(); busy = false;
-    const panels = [...document.querySelectorAll('#players .player')];
+    const panels = [...document.querySelectorAll('.apanel')];
     t('both sides hold 7 cards', players[0].tiles.length === 7 && players[1].tiles.length === 7);
     t('4 face-up cards on each side', panels.every(pp => pp.querySelectorAll('.htile.ah').length === 4));
     t('3 face-down cards shown as a count', panels.every(pp => pp.querySelector('.hhide b') && pp.querySelector('.hhide b').textContent === '3'));
     t('only your own cards can be tapped', panels[0].querySelectorAll('.htile.pick').length === 4 && panels[1].querySelectorAll('.htile.pick').length === 0);
     players[0].tiles = [1, 2, 3, -1, 2, 1, -2]; players[0].sel = 0; renderPlayers(); renderHint();
-    selectCard(2); t('tapping a face-up card selects it', players[0].sel === 2 && document.querySelectorAll('#players .player')[0].querySelectorAll('.htile.ah')[2].classList.contains('sel') && /\+3/.test(document.getElementById('hint').innerText));
+    selectCard(2); t('tapping a face-up card selects it', players[0].sel === 2 && document.querySelectorAll('.apanel')[0].querySelectorAll('.htile.ah')[2].classList.contains('sel') && /\+3/.test(document.getElementById('hint').innerText));
     selectCard(5); t('a face-down card can\'t be chosen', players[0].sel === 2);
     turn = 1; selectCard(0); t('no choosing on the rival\'s turn', players[0].sel === 2); turn = 0;
     busy = true; selectCard(1); t('no choosing while a move is playing', players[0].sel === 2); busy = false;
@@ -397,6 +397,33 @@ const path = require('path');
     return out;
   });
   results.push(...hand);
+  // Arena panels (2026-12-19): you above the board, the rival below, power-up card inside each
+  const pan = await pg.evaluate(async () => {
+    const out = []; const t = (n, ok) => out.push([n, !!ok]); const tick = () => new Promise(r => setTimeout(r, 30));
+    AR.open = 8; startArena(3, 'SHIFT'); await tick(); busy = false; turn = 0; renderPlayers(); renderHint();
+    const P = [...document.querySelectorAll('.apanel')], board = document.getElementById('grid').getBoundingClientRect();
+    t('your panel is above the board, the rival\'s below it', P.length === 2 && P[0].getBoundingClientRect().bottom <= board.top + 2 && P[1].getBoundingClientRect().top >= board.bottom - 2);
+    t('panels show name, score, best and the face-up hand', P.every(x => x.querySelector('.ascore') && /BEST/.test(x.innerText) && x.querySelectorAll('.htile.ah').length === 4) && /DOCTOR HELIX/.test(P[1].innerText));
+    t('each panel wears its character\'s look (accent + plate picture)', P[1].getAttribute('style').includes(RIVALS[3].col) && /url\(data:image/.test(P[1].getAttribute('style')));
+    t('panels are compact (under 80 pixels tall each)', P.every(x => x.getBoundingClientRect().height < 80));
+    t('panels fit the screen width', P.every(x => x.getBoundingClientRect().right <= innerWidth + .5 && x.getBoundingClientRect().left >= -.5));
+    const said = [], rs = AM.say; AM.say = (k, kind) => { said.push(k + ':' + kind); return true; };
+    const card = document.querySelector('#players .spcard'); t('your power-up card is tappable on your turn', card.classList.contains('ready') && card.getAttribute('onclick'));
+    tapSpecial(); t('tapping it uses the special (SHIFT aims) and plays your voice', spMode && spMode.kind === 'SHIFT' && said.includes(playerChar() + ':special'));
+    renderPlayers(); t('an aimed special pulses; tapping again cancels', document.querySelector('#players .spcard').classList.contains('armed') && (tapSpecial(), spMode === null));
+    t('the rival\'s power-up card can\'t be tapped', !document.querySelector('#players2 .spcard').getAttribute('onclick'));
+    players[0].sp = 'DOUBLE'; players[0].spUsed = false; said.length = 0; renderPlayers(); tapSpecial();
+    t('DOUBLE from the card: marked and the character speaks', players[0].dbl && players[0].spUsed && said.some(x => x.endsWith(':special')));
+    turn = 1; players[0].sp = 'REROLL'; players[0].spUsed = false; renderPlayers(); t('not usable on the rival\'s turn', !document.querySelector('#players .spcard').classList.contains('ready')); turn = 0;
+    AM.say = rs;
+    startGame(1, true); renderPlayers(); t('1 PLAYER keeps the old side-by-side panels', document.getElementById('players2').hidden && document.querySelectorAll('.apanel').length === 0 && document.querySelectorAll('#players .player').length === 2);
+    localStorage.removeItem('mt_arena'); AR = { open: 1, rec: [], champ: false, last: 'UNDO' }; clearState(); showMenu();
+    return out;
+  });
+  results.push(...pan);
+  { const p2 = await b.newPage({ viewport: { width: 412, height: 915 } }); await p2.goto('file://' + require('path').resolve(__dirname, '..', 'index.html')); await p2.waitForTimeout(3600);
+    const fit = await p2.evaluate(async () => { AR.open = 8; startArena(7, 'UNDO'); await new Promise(r => setTimeout(r, 3000)); const P = [...document.querySelectorAll('.apanel')]; return P.length === 2 && P.every(x => x.getBoundingClientRect().right <= innerWidth + .5) && P[1].getBoundingClientRect().bottom <= innerHeight; });
+    results.push(['panels fit a bigger phone too (412 x 915)', fit]); await p2.close(); }
   // Corrections 2026-12-19: player chain voices, player victory, sound follows the board's tiles, titles, Crowne's 5 designs
   const fx = await pg.evaluate(async () => {
     const out = []; const t = (n, ok) => out.push([n, !!ok]);
