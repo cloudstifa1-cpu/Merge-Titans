@@ -1,5 +1,5 @@
-import cv2, numpy as np, sys
-sys.path.insert(0,'/tmp/rt')
+import cv2, numpy as np, sys, os
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from PIL import Image, ImageDraw, ImageFont
 im=cv2.imread('/tmp/rt/ref.png')
 from nocandle import remove_candle
@@ -15,16 +15,18 @@ rng=np.random.default_rng(5)
 tex=cv2.GaussianBlur(rng.normal(0,1,(H,W)).astype(np.float32),(0,0),1.2)
 blank=np.clip(blank.astype(np.float32)+(tex*5)[...,None]*(cv2.GaussianBlur(m,(21,21),0)[...,None]/255),0,255)
 font=ImageFont.truetype('/tmp/fnt/gelasio-bold.ttf',200)
+FSCALE=1.0  # number size (square tiles use a smaller number)
+CX2=114     # centre of two-digit numbers
 def render(n,want_mask=False,cx=132,cy=152,plate=None):
-    s=str(n); size=235 if len(s)==1 else 165
+    s=str(n); size=int((235 if len(s)==1 else 165)*FSCALE)
     f=ImageFont.truetype('/tmp/fnt/gelasio-bold.ttf',size)
     pim=Image.new('L',(W*4,H*4),0);d=ImageDraw.Draw(pim)
     bb=d.textbbox((0,0),s,font=ImageFont.truetype('/tmp/fnt/gelasio-bold.ttf',size*4))
     tw,th=bb[2]-bb[0],bb[3]-bb[1]
-    maxw=(150 if len(s)==1 else 138)*4
+    maxw=int((150 if len(s)==1 else 138)*FSCALE*4)
     sc=min(1,maxw/tw); fs=int(size*4*sc)
     F=ImageFont.truetype('/tmp/fnt/gelasio-bold.ttf',fs);bb=d.textbbox((0,0),s,font=F);tw,th=bb[2]-bb[0],bb[3]-bb[1]
-    ccx=cx if len(s)==1 else 114
+    ccx=cx if len(s)==1 else CX2
     d.text((ccx*4-tw/2-bb[0],cy*4-th/2-bb[1]),s,fill=255,font=F)
     a=np.array(pim.resize((W,H),Image.LANCZOS)).astype(np.float32)/255
     a=cv2.dilate(a,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(7,7)));a=cv2.GaussianBlur(a,(0,0),.8);mb=(a>.5).astype(np.uint8)

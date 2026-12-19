@@ -208,7 +208,8 @@ const path = require('path');
     { const keep = S.tiles; S.tiles = 'gold'; startGame(1, true); t('BLACK & GOLD setting: your board uses gold tiles', bStyle === 'gold'); S.tiles = 'classic'; startGame(1, true); t('CLASSIC setting: your normal tiles', bStyle === null); S.tiles = keep; }
     showSettings(); t('settings has YOUR TILES with BLACK & GOLD', /YOUR TILES/.test(document.getElementById('settings').innerText) && /BLACK & GOLD/.test(document.getElementById('settings').innerText));
     t('Red Tide tiles use the plate from Raven\'s picture', PLATE.complete && PLATE.naturalWidth === 192);
-    t('Red Tide tile set loaded: 30 art tiles', TIDE_SHEET.complete && TIDE_SHEET.naturalWidth === 30 * 90 && TIDE_SHEET.naturalHeight === 132);
+    t('every tile set is square (Raven)', PW === PH && TIDE_W === TIDE_H);
+    t('Red Tide tile set loaded: 30 art tiles', TIDE_SHEET.complete && TIDE_SHEET.naturalWidth === 30 * 120 && TIDE_SHEET.naturalHeight === 120);
     t('Red Tide tiles above 30 still draw', tileImage(31, 'tide').width > 0);
     { const ks = S.sound, kb = bStyle; S.sound = true; bStyle = 'tide'; let ok = stoneSet(); try { sfx.tap(); sfx.merge(1); sfx.merge(3); } catch (e) { ok = false; } bStyle = null; ok = ok && !stoneSet(); try { sfx.merge(1); } catch (e) { ok = false; } S.sound = ks; bStyle = kb; t('stone crash sounds play on Red Tide tiles, normal sounds elsewhere', ok); }
     t('styled tiles differ from your tiles', tileImage(5, 'tide').toDataURL() !== tileImage(5, null).toDataURL());
@@ -312,7 +313,7 @@ const path = require('path');
     t('every rival has a valid tile style', RIVALS.every(R => TSTYLE[R.tiles]));
     t('Red Tide unchanged: tide tiles, her portrait', RIVALS[7].tiles === 'tide' && RIVALS[7].img === 'art/arena/red-tide-portrait.jpg');
     t('Raven\'s full-size plates: 5 designs for every rival', RIVALS.filter(R => R.tiles !== 'tide').every(R => TSTYLE[R.tiles].n === undefined && new Set([1,2,3,4,5].map(v => plateCol(v, TSTYLE[R.tiles]))).size === 5));
-    t('rival plate art loaded (7 sets)', RSHEET.complete && RSHEET.naturalWidth === 5 * PW && RSHEET.naturalHeight === 7 * PH && PW === 135 && PH === 198);
+    t('rival plate art loaded (7 sets)', RSHEET.complete && RSHEET.naturalWidth === 5 * PW && RSHEET.naturalHeight === 7 * PH && PW === 150 && PH === 150);
     const loads = await Promise.all(RIVALS.map(R => new Promise(res => { const im = new Image(); im.onload = () => res(im.naturalWidth > 0); im.onerror = () => res(false); im.src = R.img; })));
     t('every portrait loads (' + loads.map(x => x ? 'Y' : 'N').join('') + ')', loads.every(x => x));
     let ok = true; for (const R of RIVALS) for (let v = 1; v <= 20; v++) { const c = tileImage(v, R.tiles); if (!c || !c.width) ok = false; }
@@ -426,7 +427,7 @@ const path = require('path');
     t('the new Crowne fields stay dark so numbers read the same', F.every(f => f.rgb[0] + f.rgb[1] + f.rgb[2] < 3 * 70));
     const sz = RIVALS.map(R => tileImage(9, R.tiles)).map(c => c.width + 'x' + c.height);
     t('every character\'s tiles are the same size', new Set(sz).size === 1);
-    t('every rival\'s numbers sit in the same spot on the stone', RIVALS.filter(R => R.tiles !== 'tide').every(R => TSTYLE[R.tiles].ny === .64));
+    t('every rival\'s numbers sit in the same spot on the stone', RIVALS.filter(R => R.tiles !== 'tide').every(R => TSTYLE[R.tiles].ny === .74));
     S.sound = ks; localStorage.removeItem('mt_arena'); AR = { open: 1, rec: [], champ: false, last: 'UNDO' }; clearState(); showMenu();
     return out;
   });
