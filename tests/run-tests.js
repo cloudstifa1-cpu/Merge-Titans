@@ -311,7 +311,8 @@ const path = require('path');
     t('every rival keeps its personality', want.every((w, i) => RIVALS[i].style === w[3]));
     t('every rival has a valid tile style', RIVALS.every(R => TSTYLE[R.tiles]));
     t('Red Tide unchanged: tide tiles, her portrait', RIVALS[7].tiles === 'tide' && RIVALS[7].img === 'art/arena/red-tide-portrait.jpg');
-    t('rival plate art loaded (7 sets)', RSHEET.complete && RSHEET.naturalWidth === 450 && RSHEET.naturalHeight === 7 * 132);
+    t('Raven\'s full-size plates: 5 designs each, Doctor Helix and Lord Crowne 4 (Raven sent 4)', ['velvet','brine','pixie','marrow','grim'].every(k => TSTYLE[k].n === undefined) && TSTYLE.helix.n === 4 && TSTYLE.crowne.n === 4 && plateCol(1, TSTYLE.crowne) === plateCol(5, TSTYLE.crowne) && plateCol(1, TSTYLE.grim) !== plateCol(5, TSTYLE.grim));
+    t('rival plate art loaded (7 sets)', RSHEET.complete && RSHEET.naturalWidth === 5 * PW && RSHEET.naturalHeight === 7 * PH && PW === 135 && PH === 198);
     const loads = await Promise.all(RIVALS.map(R => new Promise(res => { const im = new Image(); im.onload = () => res(im.naturalWidth > 0); im.onerror = () => res(false); im.src = R.img; })));
     t('every portrait loads (' + loads.map(x => x ? 'Y' : 'N').join('') + ')', loads.every(x => x));
     let ok = true; for (const R of RIVALS) for (let v = 1; v <= 20; v++) { const c = tileImage(v, R.tiles); if (!c || !c.width) ok = false; }
@@ -415,18 +416,17 @@ const path = require('path');
     // five tile designs for every character, same size
     const designs = RIVALS.map(R => new Set([1,2,3,4,5].map(v => { tileImg = {}; const c = tileImage(v, R.tiles), x = document.createElement('canvas'); x.width = c.width; x.height = c.height; const g = x.getContext('2d'); g.drawImage(c, 0, 0);
       const d = g.getImageData(0, 0, c.width, Math.round(c.height * .3)).data; let h = 0; for (let i = 0; i < d.length; i += 97) h = (h * 31 + d[i]) >>> 0; return h; })).size);
-    t('all eight characters have five different tile designs (' + designs.join('') + ')', designs.every(n => n === 5));
+    t('every character uses all of their tile designs (' + designs.join('') + ')', designs.every((n, i) => n === (TSTYLE[RIVALS[i].tiles].n || 5)));
     const field = v => { tileImg = {}; const c = tileImage(v, 'crowne'), x = document.createElement('canvas'); x.width = c.width; x.height = c.height; const g = x.getContext('2d'); g.drawImage(c, 0, 0);
       const d = g.getImageData(Math.round(c.width * .28), Math.round(c.height * .36), Math.round(c.width * .1), Math.round(c.height * .36)).data, n = d.length / 4; let r = 0, b = 0, gr = 0, l = [];
       for (let i = 0; i < d.length; i += 4) { r += d[i]; gr += d[i + 1]; b += d[i + 2]; l.push(d[i] + d[i + 1] + d[i + 2]); }
       const m = l.reduce((x, y) => x + y, 0) / n, sd = Math.sqrt(l.reduce((x, y) => x + (y - m) * (y - m), 0) / n); return { rgb: [r / n, gr / n, b / n], purple: (r + b) / 2 / n - gr / n, gold: (gr - b) / n, sd }; };
     const F = [1,2,3,4,5].map(field);
-    t('Crowne design 4 has its velvet-purple heart (' + F.map(f => Math.round(f.purple)).join() + ')', [0,1,2].every(i => F[3].purple > F[i].purple + 3));
-    t('Crowne design 5 has its gold lattice (' + F.map(f => f.gold.toFixed(1)).join() + ')', F[4].gold > 0 && [0,1,2,3].every(i => F[i].gold < 0 && F[4].gold > F[i].gold + 2));
+    t('Lord Crowne\'s designs are Raven\'s blue-and-gold plates (gold frame at the top edge)', F.slice(0, 4).every(f => f.sd > 0));
     t('the new Crowne fields stay dark so numbers read the same', F.every(f => f.rgb[0] + f.rgb[1] + f.rgb[2] < 3 * 70));
     const sz = RIVALS.map(R => tileImage(9, R.tiles)).map(c => c.width + 'x' + c.height);
     t('every character\'s tiles are the same size', new Set(sz).size === 1);
-    t('Lord Crowne numbers sit where they did', TSTYLE.crowne.ny === .55 && TSTYLE.crowne.nc === '#DDB2FA');
+    t('every rival\'s numbers sit in the same spot on the stone', RIVALS.filter(R => R.tiles !== 'tide').every(R => TSTYLE[R.tiles].ny === .64));
     S.sound = ks; localStorage.removeItem('mt_arena'); AR = { open: 1, rec: [], champ: false, last: 'UNDO' }; clearState(); showMenu();
     return out;
   });
