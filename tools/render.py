@@ -15,7 +15,7 @@ rng=np.random.default_rng(5)
 tex=cv2.GaussianBlur(rng.normal(0,1,(H,W)).astype(np.float32),(0,0),1.2)
 blank=np.clip(blank.astype(np.float32)+(tex*5)[...,None]*(cv2.GaussianBlur(m,(21,21),0)[...,None]/255),0,255)
 font=ImageFont.truetype('/tmp/fnt/gelasio-bold.ttf',200)
-def render(n,want_mask=False,cx=132,cy=152):
+def render(n,want_mask=False,cx=132,cy=152,plate=None):
     s=str(n); size=235 if len(s)==1 else 165
     f=ImageFont.truetype('/tmp/fnt/gelasio-bold.ttf',size)
     pim=Image.new('L',(W*4,H*4),0);d=ImageDraw.Draw(pim)
@@ -42,7 +42,7 @@ def render(n,want_mask=False,cx=132,cy=152):
     col=face[None,None,:]*(0.45+0.85*dif)[...,None]*grime[...,None]
     col+=spec[...,None]*np.array([190,185,225])+ (warm*dif*25)[...,None]*np.array([.3,.55,1.0])
     sh=cv2.GaussianBlur(a,(0,0),4); sh=np.roll(np.roll(sh,6,0),4,1)
-    base=blank*(1-.6*sh[...,None])
+    base=(blank if plate is None else plate.astype(np.float32))*(1-.6*sh[...,None])
     ao=cv2.GaussianBlur(a,(0,0),2)
     base=base*(1-.25*(ao*(1-a))[...,None])
     out=base*(1-a[...,None])+col*a[...,None]
