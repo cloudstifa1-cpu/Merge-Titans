@@ -110,6 +110,20 @@
     .rptiles{display:flex;gap:4px;margin:6px 0;}.rptiles img{width:52px;height:52px;}
     .rpbtns{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;}
     .rdet .rpbtn{margin-left:auto;flex:none;font-size:10px;padding:6px 8px;}
+    .apages{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;touch-action:pan-x;width:min(380px,100vw);scrollbar-width:none;}
+    .apages::-webkit-scrollbar{display:none;}
+    .apage{flex:0 0 100%;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 10px 4px;box-sizing:border-box;}
+    .apface{position:relative;width:min(300px,78vw);aspect-ratio:1;border-radius:12px;border:3px solid var(--ac);overflow:hidden;background:var(--plate) center/cover;box-shadow:0 0 18px rgba(0,0,0,.85);}
+    .apface .pic{width:100%;height:100%;object-fit:cover;display:block;}
+    .apface .apname{position:absolute;left:0;right:0;bottom:0;padding:22px 4px 6px;background:linear-gradient(transparent,rgba(0,0,0,.92) 55%);font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:700;letter-spacing:.06em;color:#FFE3EC;text-align:center;text-shadow:0 0 8px var(--ac),0 2px 3px #000;}
+    .aptitle{font-family:Georgia,'Times New Roman',serif;font-size:12px;letter-spacing:.18em;color:#F2E6C8;margin-top:4px;}
+    .aptitle::before,.aptitle::after{content:" — ";color:var(--ac);}
+    .apbio{font-family:Georgia,'Times New Roman',serif;font-size:13px;color:#fff;text-align:center;line-height:1.4;max-width:300px;}
+    .aptiles{display:flex;gap:5px;margin:4px 0;}.aptiles img{width:54px;height:54px;}
+    .apstat{font-size:10px;color:#fff;letter-spacing:.04em;text-align:center;}.apstat .stars{font-style:normal;color:#FFD23F;}
+    .apbtns{display:flex;gap:10px;align-items:center;margin-top:4px;}.apbtns .play-again{margin:0;}
+    .adots{display:flex;gap:7px;justify-content:center;margin:6px 0;}
+    .adot{width:10px;height:10px;border-radius:50%;border:2px solid #fff;background:transparent;padding:0;}.adot.on{background:#FFD23F;border-color:#FFD23F;}
     .rival .tprev{width:40px;height:40px;flex:none;margin-left:auto;}
     .tnote{font-size:10px;color:#FFD23F;letter-spacing:.14em;margin-bottom:4px;font-weight:700;}
     .phead{flex-wrap:wrap;row-gap:2px;}
@@ -213,14 +227,14 @@ let S=load('mg_settings',DEF);S.length=7;S.buzz=false; // only the one game: 7 s
 // Arena: 8 named rivals, easiest to hardest (ARENA.md). diff = computer level, slop = chance of a lesser move (hard), style = personality.
 const RIVALS=[
  {name:'BRINEHORN',tiles:'brine',lvl:'MEDIUM',diff:'medium',style:'grab',sp:'SHIFT',col:'#D9A35A',img:'art/arena/brinehorn.jpg',title:'THE RAVAGER'},
- {name:'PIXIE GLADE',tiles:'pixie',lvl:'MEDIUM',diff:'medium',style:'steady',sp:'REROLL',col:'#F7A8C4',img:'art/arena/pixie-glade.jpg',title:'THE MERRY TRICKSTER'},
+ {name:'SWEETBELLE',tiles:'pixie',lvl:'MEDIUM',diff:'medium',style:'steady',sp:'REROLL',col:'#F7A8C4',img:'art/arena/pixie-glade.jpg',title:'THE RADIANT GAMBLER'},
  {name:'BLACK VELVET',tiles:'velvet',lvl:'MEDIUM+',diff:'hard',slop:.45,style:'block',sp:'BLOCK',col:'#E05A6A',img:'art/arena/black-velvet.jpg',title:'THE ENCHANTRESS'},
  {name:'DOCTOR HELIX',tiles:'helix',lvl:'HARD',diff:'hard',slop:.25,style:'combo',sp:'DOUBLE',col:'#7CFFA0',img:'art/arena/doctor-helix.jpg',title:'THE CALCULUS'},
  {name:'SISTER MARROW',tiles:'marrow',lvl:'HARD',diff:'hard',slop:.25,style:'careful',sp:'UNDO',col:'#E8D9B5',img:'art/arena/sister-marrow.jpg',title:'THE PENITENT'},
  {name:'GRIM HALLOW',tiles:'grim',lvl:'HARD+',diff:'hard',slop:.1,style:'hunter',sp:'SWAP',col:'#C8D0DC',img:'art/arena/grim-hallow.jpg',title:'THE SHADE'},
  {name:'LORD CROWNE',tiles:'crowne',lvl:'EXPERT',diff:'expert',style:'all',sp:'WILD',col:'#C9A0F0',img:'art/arena/lord-crowne.jpg',title:'THE SILKEN BLADE'},
  {name:'RED TIDE',tiles:'tide',lvl:'EXPERT · CHAMPION',diff:'expert',style:'hunterblock',sp:'TIDE',col:'#FFB38A',img:'art/arena/red-tide-portrait.jpg',title:'THE RISING BLOOD'}];
-// Gothic roster (Raven + helper, 2026-12-18): Brinehorn, Pixie Glade, Black Velvet, Doctor Helix, Sister Marrow, Grim Hallow, Lord Crowne, then Red Tide.
+// Gothic roster (Raven + helper, 2026-12-18): Brinehorn, Sweetbelle, Black Velvet, Doctor Helix, Sister Marrow, Grim Hallow, Lord Crowne, then Red Tide.
 // Rival tile styles (Phase 2). Dark plate tinted with the number's board color, rim in that color, numbers always bright cream with a dark outline.
 const TSTYLE={
  ember:{base:'#1f1712',mix:.22,r:16,rim:4,motif:'ember'},
@@ -616,7 +630,7 @@ const AM={sfx:null,music:null,voice:null,rev:null,missing:{},missingReport:[],vb
       const len=Math.floor(AC.sampleRate*1.3),ir=AC.createBuffer(2,len,AC.sampleRate);for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3);}
       AM.rev=AC.createConvolver();AM.rev.buffer=ir;AM.revOut=AC.createGain();AM.revOut.gain.value=.5;AM.rev.connect(AM.revOut);AM.revOut.connect(AM.sfx);AM.levels();}
     return AC;}catch(e){return null;}},
-  levels(){if(!AM.sfx)return;const on=S.sound?1:0;AM.master.gain.value=on;AM.sfx.gain.value=on*(S.sfxVol??.8);AM.voice.gain.value=on*(S.voiceVol??.8);
+  levels(){if(!AM.sfx)return;const on=S.sound?1:0;AM.master.gain.value=on;if(!(AM.cur&&AC.currentTime<AM.cur.end))AM.sfx.gain.value=on*(S.sfxVol??.8);AM.voice.gain.value=on*(S.voiceVol??.8);
     if(AM.cur&&AC.currentTime<AM.cur.end)AM.duck(AM.cur.end);else{AM.music.gain.cancelScheduledValues(AC.currentTime);AM.music.gain.value=on*(S.musicVol??.35);}},
   musicLevel(){return(S.sound?1:0)*(S.musicVol??.35);},
   out(t,pan,rev){const g=AC.createGain(),p=AC.createStereoPanner?AC.createStereoPanner():null;
@@ -679,7 +693,7 @@ function layersFor(step){const L=Math.min(step,8),l=['hit'];if(L>=2)l.push('hit2
 function sndKey(){return PROFILES[bStyle]?bStyle:null;}
 // Your character: the roster character whose tiles you bring (YOUR TILES), otherwise your own voice ('you').
 function playerChar(){const t=myTiles();return t&&VOICES[t]?t:'you';}
-AM.match=function(key,step){const P=PROFILES[key];if(!P||!AM.ctx())return[];AM.lastSfx='match:'+key+':'+step;const t=AC.currentTime+.01,L=layersFor(step),i=Math.min(1,(Math.min(step,8)-1)/6),w=L.includes('wide')?.9:.35;
+AM.match=function(key,step){const P=PROFILES[key];if(!P||!AM.ctx())return[];AM.lastHit=AC.currentTime;AM.lastSfx='match:'+key+':'+step;const t=AC.currentTime+.01,L=layersFor(step),i=Math.min(1,(Math.min(step,8)-1)/6),w=L.includes('wide')?.9:.35;
   try{P.hit(t,i*.5,rnd(-.2,.2));if(L.includes('hit2'))P.hit(t+.04,i,rnd(-.4,.4));if(L.includes('brk'))P.brk(t+.03,i,rnd(-.5,.5));if(L.includes('deb')&&AM.live<60)P.deb(t,2+step,w);
     if(L.includes('hit3'))P.hit(t+.1,1,rnd(-.7,.7));if(L.includes('brk2')&&AM.live<60)P.brk(t+.12,1,rnd(-.9,.9));if(L.includes('clx'))P.clx(t+.15);}catch(e){}return L;};
 AM.victory=function(key){const P=PROFILES[key];if(!P||!AM.ctx())return false;try{P.win(AC.currentTime+.05);}catch(e){}return true;};
@@ -709,8 +723,11 @@ AM.loadVoices=function(keys){if(!AM.ctx())return Promise.resolve();const jobs=[]
   return Promise.all(jobs);};
 AM.markMissing=function(url){if(!AM.missing[url]){AM.missing[url]=1;AM.missingReport.push(url);try{console.warn('Merge Titans: missing voice clip',url);}catch(e){}}};
 // Music dips under a voice, then comes back (never stops)
-AM.duck=function(until){if(!AM.music)return;const g=AM.music.gain,t=AC.currentTime,base=AM.musicLevel();g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(base*.3,t+.12);g.setValueAtTime(base*.3,until);g.linearRampToValueAtTime(base,until+.4);};
-AM.unduck=function(){if(!AM.music||!AC)return;const g=AM.music.gain,t=AC.currentTime;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(AM.musicLevel(),t+.3);};
+AM.sfxLevel=function(){return(S.sound?1:0)*(S.sfxVol??.8);};
+// While a voice speaks: music down to 30%, effects down to 45%, then both come back (Raven: voice was crackling against the merge sounds)
+AM.duck=function(until){if(!AM.music)return;const t=AC.currentTime;
+  for(const[g,base,lv]of[[AM.music.gain,AM.musicLevel(),.3],[AM.sfx.gain,AM.sfxLevel(),.45]]){g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(base*lv,t+.1);g.setValueAtTime(base*lv,until);g.linearRampToValueAtTime(base,until+.35);}};
+AM.unduck=function(){if(!AM.music||!AC)return;const t=AC.currentTime;for(const[g,v]of[[AM.music.gain,AM.musicLevel()],[AM.sfx.gain,AM.sfxLevel()]]){g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(v,t+.3);}};
 // Play a line: one at a time; a more important line (win > special/climax > signature > other) replaces a less important one
 AM.say=function(key,kind){const V=VOICES[key];if(!V||!S.sound||(S.voiceVol??.8)<=0||!AM.ctx())return false;
   const pri=VOICE_PRI[kind]||1,file=kind==='alt'?(Math.random()<.5?'alt1':'alt2'):kind,now=AC.currentTime;
@@ -719,9 +736,10 @@ AM.say=function(key,kind){const V=VOICES[key];if(!V||!S.sound||(S.voiceVol??.8)<
   const url=AM.clipUrl(key,file),buf=AM.vbuf[url];
   if(!buf){if(AM.missing[url]){try{PROFILES[key]&&PROFILES[key].hit(now+.01,.6,0);}catch(e){}AM.lastLine='('+key+' sound)';return'missing';}
     AM.loadVoices([key]);return false;} // still loading: skip this line rather than play it late
-  const src=AC.createBufferSource();src.buffer=buf;src.connect(AM.voice);src.start(now);
-  AM.cur={src,pri,end:now+buf.duration};src.onended=()=>{if(AM.cur&&AM.cur.src===src)AM.cur=null;};
-  AM.duck(now+buf.duration);AM.speakingUntil=Date.now()+buf.duration*1000;AM.lastLine=text;return text;};
+  const at=AM.lastHit&&now-AM.lastHit<.25?AM.lastHit+.28:now; // let the merge hit land first, then speak over the quieter tail
+  const src=AC.createBufferSource();src.buffer=buf;src.connect(AM.voice);src.start(at);
+  AM.cur={src,pri,end:at+buf.duration};src.onended=()=>{if(AM.cur&&AM.cur.src===src)AM.cur=null;};
+  AM.duck(at+buf.duration);AM.speakingUntil=Date.now()+buf.duration*1000;AM.lastLine=text;return text;};
 // Music: a slow gothic drone with a far-off bell, only during Arena matches, on its own volume
 AM.musicOn=function(){if(AM.mus||!AM.ctx())return;try{const t=AC.currentTime,lp=AC.createBiquadFilter();lp.type="lowpass";lp.frequency.value=420;lp.connect(AM.music);
   const oscs=[55,82.4,110.5].map((f,k)=>{const o=AC.createOscillator(),g=AC.createGain();o.type="sawtooth";o.frequency.value=f;o.detune.value=(k-1)*7;g.gain.value=.05;o.connect(g);g.connect(lp);o.start(t);return o;});
@@ -971,18 +989,30 @@ function showMenu(){
   <div class="stats">BEST SCORE ${ST.best1p.toLocaleString()}<br/>vs CPU (${d.toUpperCase()}): ${rec[0]} WIN${rec[0]===1?'':'S'} · ${rec[1]} LOSS${rec[1]===1?'':'ES'}</div>`;
 }
 function rivalPic(R,locked){return locked?'<div class="pic">🔒</div>':R.img?`<img class="pic" src="${R.img}" alt="">`:`<div class="pic" style="background:${R.col}">${R.name.split(' ').map(w=>w[0]).join('')}</div>`;}
-// Rival select (2026-12-19): a row of square character cards you swipe left/right; tap one to choose, tap it again (or FIGHT) to start
-function showArena(){
-  hideAll();const el=document.getElementById("arena");el.hidden=false;
-  const sel=Math.max(0,Math.min(RIVALS.length-1,AR.sel??0));
-  el.innerHTML=`<h2>ARENA</h2><div class="arena-note">Swipe to see every rival. Your special: <b style="color:#FFD23F">${spUnlocked().includes(AR.last)?AR.last:'UNDO'}</b> <button class="restart-btn sp-btn" onclick="showSpPick()">change</button></div>
-  <div class="rcar" id="rcar">`+RIVALS.map((R,i)=>`<button class="rival rcard${i===sel?' sel':''}" onclick="pickRival(${i})" style="--ac:${R.col};--plate:url(${platePic(R.tiles)})" aria-label="${R.name}">${rivalPic(R,false)}<div class="rn">${R.name}</div>${i===sel?'<span class="rchk">✓</span>':''}</button>`).join("")+
-  `</div><div class="rdet" id="rdet">${rivalDetail(sel)}</div><button class="play-again" id="rfight" onclick="startArena(AR.sel??0)">FIGHT ${RIVALS[sel].name}</button><button class="small" onclick="showMenu()">BACK</button>`;
-  const car=document.getElementById('rcar'),c=car.children[sel];if(c)car.scrollLeft=c.offsetLeft-(car.clientWidth-c.offsetWidth)/2;
-}
+// Arena (Raven 2026-12-21): one character per page, laid out like her concept cards — big face, name, title, story, tiles.
+// Swipe left/right between pages; it opens on Sweetbelle. FIGHT starts that rival, PROFILE opens the full stats page.
+const ARENA_START=1; // Sweetbelle
+function arenaPage(R,i){const rec=AR.rec[i]||[0,0],lv=R.lvl.split(' ')[0],st=STARS[lv]||3,stars='★'.repeat(Math.floor(st))+(st%1?'½':'')+'☆'.repeat(5-Math.ceil(st));
+  const tiles=[1,2,3,4,5].map(v=>{try{return`<img alt="" src="${tileImage(v,R.tiles).toDataURL()}">`;}catch(e){return'';}}).join('');
+  return`<section class="apage" style="--ac:${R.col};--plate:url(${platePic(R.tiles)})" aria-label="${R.name}">
+  <div class="apface"><img class="pic" src="art/arena/big/${BIG[R.tiles]}.jpg" alt="" onerror="this.src='${R.img}'"><div class="apname rn">${R.name}</div></div>
+  <div class="aptitle rt">${R.title}</div><div class="apbio">${BIO[R.tiles]||''}</div>
+  <div class="aptiles">${tiles}</div>
+  <div class="apstat">${R.lvl} <i class="stars">${stars}</i> · ⚡ ${R.sp} · WINS ${rec[0]} · LOSSES ${rec[1]}</div>
+  <div class="apbtns"><button class="play-again" onclick="startArena(${i})">FIGHT</button><button class="restart-btn sp-btn" onclick="showRival(${i})">PROFILE</button></div></section>`;}
+function showArena(start){
+  hideAll();const el=document.getElementById("arena");el.hidden=false;const first=start??ARENA_START;
+  el.innerHTML=`<div class="apages" id="rcar">${RIVALS.map(arenaPage).join('')}</div>
+  <div class="adots" id="adots">${RIVALS.map((R,i)=>`<button class="adot" onclick="arenaGo(${i})" aria-label="${R.name}"></button>`).join('')}</div>
+  <div class="arena-note">Your special: <b style="color:#FFD23F">${spUnlocked().includes(AR.last)?AR.last:'UNDO'}</b> <button class="restart-btn sp-btn" onclick="showSpPick()">change</button> <button class="small" onclick="showMenu()">BACK</button></div>`;
+  const car=document.getElementById('rcar');car.addEventListener('scroll',arenaSync,{passive:true});arenaGo(first,true);}
+function arenaPageIndex(){const car=document.getElementById('rcar');return car?Math.round(car.scrollLeft/Math.max(1,car.clientWidth)):0;}
+function arenaSync(){const k=arenaPageIndex();document.querySelectorAll('#adots .adot').forEach((d,i)=>d.classList.toggle('on',i===k));if(AR.sel!==k){AR.sel=k;save('mt_arena',AR);}}
+function arenaGo(i,instant){const car=document.getElementById('rcar');if(!car)return;i=Math.max(0,Math.min(RIVALS.length-1,i));car.scrollTo({left:i*car.clientWidth,behavior:instant?'auto':'smooth'});if(instant)arenaSync();}
+function pickRival(i){arenaGo(i,true);} // older callers: show that rival's page
 // Character pages (Raven 2026-12-21): big face, story, stats and ability for each rival
 const BIG={brine:'brinehorn',pixie:'pixie-glade',velvet:'black-velvet',helix:'doctor-helix',marrow:'sister-marrow',grim:'grim-hallow',crowne:'lord-crowne',tide:'red-tide'};
-const BIO={brine:'A rough-and-tumble brawler who plays by pure instinct and brute force.',pixie:'A bubbly, unpredictable foe whose playful charm hides a sharp competitive streak.',velvet:'A seductive and cunning rival who turns beauty into a weapon.',helix:'A cold, methodical genius who treats every match as a scientific experiment.',marrow:'A devout, disciplined opponent who believes every victory is divine judgment.',grim:'A silent, resourceful rival who wins through patience, traps and precision.',crowne:'A charming schemer who wins through deception and control.',tide:'A relentless, obsessive tactician who feeds on mental dominance. The champion.'};
+const BIO={brine:'A rough-and-tumble brawler who plays by pure instinct and brute force.',pixie:'Cheerful, curious, and endlessly optimistic. Victory is a delightful game.',velvet:'A seductive and cunning rival who turns beauty into a weapon.',helix:'A cold, methodical genius who treats every match as a scientific experiment.',marrow:'A devout, disciplined opponent who believes every victory is divine judgment.',grim:'A silent, resourceful rival who wins through patience, traps and precision.',crowne:'A charming schemer who wins through deception and control.',tide:'A relentless, obsessive tactician who feeds on mental dominance. The champion.'};
 const PLAYSTYLE={grab:'Grabs any merge it can see.',steady:'Slow and steady, one merge at a time.',block:'Leaves you as few openings as possible.',combo:'Hunts long chain reactions.',careful:'Careful: rarely gives you an opening.',hunter:'Chases the biggest tiles on the board.',all:'Balanced: chains, big tiles and defense.',hunterblock:'Chases big tiles and shuts you down.'};
 const SPUSE={UNDO:'Takes back a move that scored nothing, then moves again.',REROLL:'Swaps its card when it has no merge.',SHIFT:'Uses it when +1 on a tile beats its normal move.',BLOCK:'Locks the tile you would score most on, right after its move.',DOUBLE:'Saves it for a big move to score ×2.',SWAP:'Swaps two touching tiles when that makes a merge.',WILD:'Picks the card size that makes the best merge.',TIDE:'Raises a whole row when that makes a big merge.'};
 const STARS={MEDIUM:2,'MEDIUM+':3,HARD:4,'HARD+':4.5,EXPERT:5};
@@ -1047,7 +1077,7 @@ function showHow(){
   <p><b>Cards:</b> they start at +1 to +3 and −1 to −3. As the board's numbers climb, ±1 cards get rarer, ±3 get more common, and bigger cards start showing up: ±4 once a 9 is made, ±5 at 11, ±6 at 13, ±7 at 15. Cards never go past 7, the highest starting number.</p><p><b>4.</b> Every merge earns you a new card. When one player runs out of cards, the other keeps going only until they pass that player's score; then the game ends. If they run out first, the player who ran out wins. No game runs longer than 3 times its starting cards.</p>
   <p><b>5.</b> Bigger groups and higher numbers score more. Most points wins (switch to highest tile in Settings).</p>
   <p><b style="color:#FFD23F">POWER CARDS:</b> <b style="color:#E040FB">×2</b> doubles a tile.</p>
-  <p><b style="color:#FFD23F">UNDO:</b> In games against the computer you get one undo per game.</p><p><b style="color:#FFD23F">ARENA:</b> Play any of 8 rivals: Brinehorn, Pixie Glade, Black Velvet, Doctor Helix, Sister Marrow, Grim Hallow, Lord Crowne, and the champion, Red Tide. Each match starts with a spin: the board uses YOUR TILES or THEIR TILES. You and the rival each bring one special tile (⚡) to use once. Pick your special on the Arena screen.</p></div>
+  <p><b style="color:#FFD23F">UNDO:</b> In games against the computer you get one undo per game.</p><p><b style="color:#FFD23F">ARENA:</b> Play any of 8 rivals: Brinehorn, Sweetbelle, Black Velvet, Doctor Helix, Sister Marrow, Grim Hallow, Lord Crowne, and the champion, Red Tide. Each match starts with a spin: the board uses YOUR TILES or THEIR TILES. You and the rival each bring one special tile (⚡) to use once. Pick your special on the Arena screen.</p></div>
   <button class="small" onclick="showMenu()">BACK</button>`;
 }
 document.addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;S[b.dataset.k]=JSON.parse(b.dataset.v);save('mg_settings',S);if(AM.sfx)AM.levels();sfx.tap();if(!document.getElementById("settings").hidden)showSettings();else showMenu();});
