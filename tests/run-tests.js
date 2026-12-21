@@ -369,14 +369,14 @@ const path = require('path');
     startArena(0, 'UNDO'); await tick(); busy = false;
     const panels = [...document.querySelectorAll('.apanel')];
     t('both sides hold 7 cards', players[0].tiles.length === 7 && players[1].tiles.length === 7);
-    t('4 face-up cards on each side', panels.every(pp => pp.querySelectorAll('.htile.ah').length === 4));
-    t('3 face-down cards shown as a count', panels.every(pp => pp.querySelector('.hhide b') && pp.querySelector('.hhide b').textContent === '3'));
-    t('only your own cards can be tapped', panels[0].querySelectorAll('.htile.pick').length === 4 && panels[1].querySelectorAll('.htile.pick').length === 0);
-    players[0].tiles = [1, 2, 3, -1, 2, 1, -2]; players[0].sel = 0; renderPlayers(); renderHint();
-    selectCard(2); t('tapping a face-up card selects it', players[0].sel === 2 && document.querySelectorAll('.apanel')[0].querySelectorAll('.htile.ah')[2].classList.contains('sel') && /\+3/.test(document.getElementById('hint').innerText));
-    selectCard(5); t('a face-down card can\'t be chosen', players[0].sel === 2);
-    turn = 1; selectCard(0); t('no choosing on the rival\'s turn', players[0].sel === 2); turn = 0;
-    busy = true; selectCard(1); t('no choosing while a move is playing', players[0].sel === 2); busy = false;
+    t('2 face-up cards on each side', panels.every(pp => pp.querySelectorAll('.htile.ah').length === 2));
+    t('5 face-down cards shown as a count', panels.every(pp => pp.querySelector('.hhide b') && pp.querySelector('.hhide b').textContent === '5'));
+    t('only your own cards can be tapped', panels[0].querySelectorAll('.htile.pick').length === 2 && panels[1].querySelectorAll('.htile.pick').length === 0);
+    players[0].tiles = [1, 3, 2, -1, 2, 1, -2]; players[0].sel = 0; renderPlayers(); renderHint();
+    selectCard(1); t('tapping a face-up card selects it', players[0].sel === 1 && document.querySelectorAll('.apanel')[0].querySelectorAll('.htile.ah')[1].classList.contains('sel'));
+    selectCard(2); t('a face-down card can\'t be chosen', players[0].sel === 1);
+    turn = 1; selectCard(0); t('no choosing on the rival\'s turn', players[0].sel === 1); turn = 0;
+    busy = true; selectCard(0); t('no choosing while a move is playing', players[0].sel === 1); busy = false;
     grid = [[1,2,1,2,1],[2,1,2,1,2],[4,4,2,1,2],[1,2,1,2,1],[2,1,2,1,2]].map(r => [...r]); maxN = 7;
     const real = AM.say; AM.say = () => false;
     await handleClick(2, 2);
@@ -387,7 +387,7 @@ const path = require('path');
     await tick(); gen++; turn = 1; busy = false; gameOver = false; players[1].tiles = [1, 1, 2, 2, 3, 3, -3]; players[1].spUsed = true; players[1].turns = 0;
     const realEval = evalMove, used = new Set(); evalMove = function (g, r, c, card) { used.add(card); return realEval.apply(this, arguments); };
     grid = makeGrid(); await cpuMove(); evalMove = realEval;
-    t('the rival only considers its 4 face-up cards (' + [...used].join() + ')', [...used].every(v => [1, 2].includes(v)) && used.size >= 1);
+    t('the rival only considers its 2 face-up cards (' + [...used].join() + ')', [...used].every(v => [1, 2].includes(v)) && used.size >= 1);
     t('the rival plays one face-up card and keeps its face-down ones', players[1].tiles.filter(v => v === 3).length >= 2 && players[1].tiles.includes(-3) && players[1].turns === 1);
     AM.say = real;
     // other modes keep the old hand
@@ -404,7 +404,7 @@ const path = require('path');
     AR.open = 8; startArena(3, 'SHIFT'); await tick(); busy = false; turn = 0; renderPlayers(); renderHint();
     const P = [...document.querySelectorAll('.apanel')], board = document.getElementById('grid').getBoundingClientRect();
     t('your panel is above the board, the rival\'s below it', P.length === 2 && P[0].getBoundingClientRect().bottom <= board.top + 2 && P[1].getBoundingClientRect().top >= board.bottom - 2);
-    t('panels show name, score, best and the face-up hand', P.every(x => x.querySelector('.ascore') && /BEST/.test(x.innerText) && x.querySelectorAll('.htile.ah').length === 4) && /DOCTOR HELIX/.test(P[1].innerText));
+    t('panels show name, score, best and the face-up hand', P.every(x => x.querySelector('.ascore') && /BEST/.test(x.innerText) && x.querySelectorAll('.htile.ah').length === 2) && /DOCTOR HELIX/.test(P[1].innerText));
     t('each panel wears its character\'s look (accent + plate picture)', P[1].getAttribute('style').includes(RIVALS[3].col) && /url\(data:image/.test(P[1].getAttribute('style')));
     t('panels are compact (under 80 pixels tall each)', P.every(x => x.getBoundingClientRect().height < 80));
     t('panels fit the screen width', P.every(x => x.getBoundingClientRect().right <= innerWidth + .5 && x.getBoundingClientRect().left >= -.5));
@@ -442,6 +442,36 @@ const path = require('path');
     return out;
   });
   results.push(...car);
+  // Raven's fixes 2026-12-21: sand tiles, 2 cards on top / score at the bottom, no "tap to play" line, character pages, sound pauses when minimized
+  const fix = await pg.evaluate(async () => {
+    const out = []; const t = (n, ok) => out.push([n, !!ok]); const tick = () => new Promise(r => setTimeout(r, 40));
+    t('your sand tiles loaded (14 + 14 number-free)', SAND.complete && SAND.naturalWidth === 28 * 128);
+    let draws = true; for (let v = 1; v <= 20; v++) { const c = tileImage(v, null); if (!c || !c.width) draws = false; } t('sand tiles draw for every number (1-20)', draws);
+    { const d = tileImage(1, null).getContext('2d').getImageData(Math.round((PAD + 8) * DPR), Math.round((PAD + CELL / 2) * DPR), 1, 1).data; t('sand 1 tile is your pink sand', d[0] > 120 && d[0] > d[2]); }
+    AR.open = 8; startArena(0, 'UNDO'); await tick(); busy = false; turn = 0; renderPlayers(); renderHint();
+    const P = document.querySelector('.apanel'), hand = P.querySelector('.ahand').getBoundingClientRect(), sc = P.querySelector('.ascore').getBoundingClientRect();
+    t('cards sit at the top of the panel, the score at the bottom', hand.bottom <= sc.top + 2);
+    players[0].score = 123456; renderPlayers(); { const P2 = document.querySelector('.apanel'), h2 = P2.querySelector('.ahand').getBoundingClientRect(), s2 = P2.querySelector('.ascore').getBoundingClientRect(); t('a big score never slides under the cards', s2.top >= h2.bottom - 2 && P2.getBoundingClientRect().right <= innerWidth + .5); }
+    t('no "tap a tile to play" line in the Arena', !/tap a tile to play/.test(document.getElementById('hint').innerText));
+    startGame(1, true); renderHint(); t('1 PLAYER still shows its next-card line', /tap a tile to play/.test(document.getElementById('hint').innerText));
+    showRival(2); const pg2 = document.querySelector('.rpage');
+    t('character page: big face, name, title, story', pg2 && pg2.querySelector('.rpface img').src.includes('big/black-velvet.jpg') && /BLACK VELVET/.test(pg2.innerText) && /THE ENCHANTRESS/.test(pg2.innerText) && /beauty/.test(pg2.innerText));
+    t('character page: difficulty, play style, ability and record', /MEDIUM\+/.test(pg2.innerText) && /openings/.test(pg2.innerText) && /BLOCK/.test(pg2.innerText) && /Locks the tile/.test(pg2.innerText) && /WINS 0/.test(pg2.innerText));
+    t('character page shows their 5 tile designs', pg2.querySelectorAll('.rptiles img').length === 5);
+    const faces = await Promise.all(RIVALS.map(R => new Promise(res => { const im = new Image(); im.onload = () => res(im.naturalWidth >= 300); im.onerror = () => res(false); im.src = 'art/arena/big/' + BIG[R.tiles] + '.jpg'; })));
+    t('every rival has a big face picture (' + faces.map(x => x ? 'Y' : 'N').join('') + ')', faces.every(x => x));
+    t('every rival has a story, style and ability text', RIVALS.every(R => BIO[R.tiles] && PLAYSTYLE[R.style] && SPUSE[R.sp]));
+    showArena(); pickRival(5); t('PROFILE button on the rival screen opens the page', /showRival\(5\)/.test(document.querySelector('#rdet .rpbtn').getAttribute('onclick')));
+    S.sound = true; AM.ctx(); appPause(); await tick(); t('minimized: all sound stops, music included', AC.state !== 'running' && AM.paused);
+    appResume(); await tick(); t('back again: sound resumes', AC.state === 'running' && !AM.paused);
+    t('limiter eased so voices don\'t crackle', AM.lim.attack.value >= .009);
+    localStorage.removeItem('mt_arena'); AR = { open: 1, rec: [], champ: false, last: 'UNDO' }; clearState(); showMenu();
+    return out;
+  });
+  results.push(...fix);
+  { const fs = require('fs'), R2 = p => require('path').join(__dirname, '..', p), mj = fs.readFileSync(R2('android/src/com/ravens/mergegrid/MainActivity.java'), 'utf8');
+    results.push(['APK stops all sound when minimized', /onPause\(\)[\s\S]*apppause/.test(mj) && /onResume\(\)[\s\S]*appresume/.test(mj)]);
+    results.push(['APK ships the big portraits', fs.readFileSync(R2('android/build.sh'), 'utf8').includes('art/arena/big')]); }
   { const p2 = await b.newPage({ viewport: { width: 412, height: 915 } }); await p2.goto('file://' + require('path').resolve(__dirname, '..', 'index.html')); await p2.waitForTimeout(3600);
     const fit = await p2.evaluate(async () => { AR.open = 8; startArena(7, 'UNDO'); await new Promise(r => setTimeout(r, 3000)); const P = [...document.querySelectorAll('.apanel')]; return P.length === 2 && P.every(x => x.getBoundingClientRect().right <= innerWidth + .5) && P[1].getBoundingClientRect().bottom <= innerHeight; });
     results.push(['panels fit a bigger phone too (412 x 915)', fit]); await p2.close(); }

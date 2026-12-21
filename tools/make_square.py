@@ -25,12 +25,8 @@ im=R.im; tiles=[]
 art=[(remove_candle(im[366:666,42:247].copy(),(14,86,52,184),(32,115)),(93,54,178,229)),
      (remove_candle(im[366:666,367:566].copy(),(24,90,64,186),(42,118)),(83,54,193,229)),
      (im[366:666,794:993].copy(),(14,58,140,238))]
-for i,(t,box) in enumerate(art):  # her plates with their small letters; number cleared and redone
-    sx=205/t.shape[1]; t=cv2.resize(t,(205,300)); x0,y0,x1,y1=int(box[0]*sx),box[1],int(box[2]*sx),box[3]
-    mb=np.zeros(t.shape[:2],np.uint8); mb[y0-8:y1+12,x0-8:x1+14]=255
-    clean=square(cv2.inpaint(t,mb,9,cv2.INPAINT_TELEA),TOP,BOT,BL)
-    r,m=R.render(i+1,True,cx=(x0+x1)//2-6,cy=106,plate=clean); tiles.append(streaks(tint(r,m),m,100+i))
-for n in range(4,31):
+# 1-3 now use the same clean plate as the rest (Raven 2026-12-21: the old 3 sat off-centre with a smudge)
+for n in range(1,31):
     t,m=R.render(n,True,cx=118,cy=106); tiles.append(streaks(tint(t,m),m,n))
 TS=120
 cv2.imwrite(os.path.join(ROOT,'art/arena/red-tide-tiles-sheet.jpg'),np.hstack([cv2.resize(t,(TS,TS),interpolation=cv2.INTER_AREA) for t in tiles]),[cv2.IMWRITE_JPEG_QUALITY,84])

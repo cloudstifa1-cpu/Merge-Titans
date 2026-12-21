@@ -9,5 +9,8 @@ public class MainActivity extends Activity {
     w.addJavascriptInterface(new Bridge(),"Android");setContentView(w);w.loadUrl("file:///android_asset/index.html");}
   class Bridge{@JavascriptInterface public void vibrate(int ms){Vibrator v=(Vibrator)getSystemService(VIBRATOR_SERVICE);if(v==null)return;
     if(Build.VERSION.SDK_INT>=26)v.vibrate(VibrationEffect.createOneShot(ms,VibrationEffect.DEFAULT_AMPLITUDE));else v.vibrate(ms);}}
+  // minimized: tell the game to stop all sound; back: let it play again
+  @Override protected void onPause(){super.onPause();if(w!=null){w.evaluateJavascript("document.dispatchEvent(new Event('apppause'))",null);w.onPause();}}
+  @Override protected void onResume(){super.onResume();if(w!=null){w.onResume();w.evaluateJavascript("document.dispatchEvent(new Event('appresume'))",null);}}
   @Override public void onBackPressed(){finish();}
 }
