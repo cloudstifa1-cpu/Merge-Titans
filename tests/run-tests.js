@@ -481,6 +481,8 @@ const path = require('path');
     const out = []; const t = (n, ok) => out.push([n, !!ok]); S.winBy = 'score';
     t('Red Tide plays at champion level, Lord Crowne at expert', RIVALS[7].diff === 'champion' && RIVALS[6].diff === 'expert');
     t('each level looks further ahead than the one below', LOOK.champion.k > LOOK.expert.k && LOOK.champion.next > LOOK.expert.next && LOOK.champion.opp >= LOOK.expert.opp);
+    t('beatable ladder: mistakes shrink from Medium to Champion', RIVALS[0].miss > 0 && RIVALS[1].miss > 0 && RIVALS[2].slop > RIVALS[5].slop && RIVALS[5].slop > RIVALS[7].slop && RIVALS[6].slop > RIVALS[7].slop);
+    t('Sister Marrow\'s bells stay short and few (no pile-up glitch)', /Math.min\(n,3\)/.test(PROFILES.marrow.deb.toString()) && /Math.min\(1.3/.test(PROFILES.marrow.hit.toString()));
     t('the hard rivals get more careful down the ladder', RIVALS[2].slop > RIVALS[3].slop && RIVALS[3].slop >= RIVALS[4].slop && RIVALS[4].slop > RIVALS[5].slop);
     const g = makeGrid(); let ok = true, slow = 0;
     for (const d of ['easy', 'medium', 'hard', 'expert', 'champion']) { const t0 = performance.now(); const p = cpuChoose(g, [2, -1], START_MAX, { diff: d, slop: .2, style: 'hunter', mine: 0, opp: 0, oppCards: [1, 3], myNext: [-2], blocked: -1, handLeft: 5 }); slow = Math.max(slow, performance.now() - t0); ok = ok && p && g[p.r][p.c] > 0 && (p.ci === 0 || p.ci === 1); }

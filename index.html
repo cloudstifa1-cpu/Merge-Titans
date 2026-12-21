@@ -226,14 +226,14 @@ const DEF={musicVol:.35,sfxVol:.8,voiceVol:.8,tiles:'classic',winBy:'score',comb
 let S=load('mg_settings',DEF);S.length=7;S.buzz=false; // only the one game: 7 starting cards; no vibration (Raven, 2026-12-06/07)
 // Arena: 8 named rivals, easiest to hardest (ARENA.md). diff = computer level, slop = chance of a lesser move (hard), style = personality.
 const RIVALS=[
- {name:'BRINEHORN',tiles:'brine',lvl:'MEDIUM',diff:'medium',style:'grab',sp:'SHIFT',col:'#D9A35A',img:'art/arena/brinehorn.jpg',title:'THE RAVAGER'},
- {name:'SWEETBELLE',tiles:'pixie',lvl:'MEDIUM',diff:'medium',style:'steady',sp:'REROLL',col:'#F7A8C4',img:'art/arena/pixie-glade.jpg',title:'THE RADIANT GAMBLER'},
- {name:'BLACK VELVET',tiles:'velvet',lvl:'MEDIUM+',diff:'hard',slop:.45,style:'block',sp:'BLOCK',col:'#E05A6A',img:'art/arena/black-velvet.jpg',title:'THE ENCHANTRESS'},
- {name:'DOCTOR HELIX',tiles:'helix',lvl:'HARD',diff:'hard',slop:.25,style:'combo',sp:'DOUBLE',col:'#7CFFA0',img:'art/arena/doctor-helix.jpg',title:'THE CALCULUS'},
- {name:'SISTER MARROW',tiles:'marrow',lvl:'HARD',diff:'hard',slop:.25,style:'careful',sp:'UNDO',col:'#E8D9B5',img:'art/arena/sister-marrow.jpg',title:'THE PENITENT'},
- {name:'GRIM HALLOW',tiles:'grim',lvl:'HARD+',diff:'hard',slop:.1,style:'hunter',sp:'SWAP',col:'#C8D0DC',img:'art/arena/grim-hallow.jpg',title:'THE SHADE'},
- {name:'LORD CROWNE',tiles:'crowne',lvl:'EXPERT',diff:'expert',style:'all',sp:'WILD',col:'#C9A0F0',img:'art/arena/lord-crowne.jpg',title:'THE SILKEN BLADE'},
- {name:'RED TIDE',tiles:'tide',lvl:'EXPERT · CHAMPION',diff:'champion',style:'hunterblock',sp:'TIDE',col:'#FFB38A',img:'art/arena/red-tide-portrait.jpg',title:'THE RISING BLOOD'}];
+ {name:'BRINEHORN',tiles:'brine',lvl:'MEDIUM',diff:'medium',wide:3,miss:.1,style:'grab',sp:'SHIFT',col:'#D9A35A',img:'art/arena/brinehorn.jpg',title:'THE RAVAGER'},
+ {name:'SWEETBELLE',tiles:'pixie',lvl:'MEDIUM',diff:'medium',wide:3,miss:.1,style:'steady',sp:'REROLL',col:'#F7A8C4',img:'art/arena/pixie-glade.jpg',title:'THE RADIANT GAMBLER'},
+ {name:'BLACK VELVET',tiles:'velvet',lvl:'MEDIUM+',diff:'hard',slop:.76,style:'block',sp:'BLOCK',col:'#E05A6A',img:'art/arena/black-velvet.jpg',title:'THE ENCHANTRESS'},
+ {name:'DOCTOR HELIX',tiles:'helix',lvl:'HARD',diff:'hard',slop:.66,style:'combo',sp:'DOUBLE',col:'#7CFFA0',img:'art/arena/doctor-helix.jpg',title:'THE CALCULUS'},
+ {name:'SISTER MARROW',tiles:'marrow',lvl:'HARD',diff:'hard',slop:.66,style:'careful',sp:'UNDO',col:'#E8D9B5',img:'art/arena/sister-marrow.jpg',title:'THE PENITENT'},
+ {name:'GRIM HALLOW',tiles:'grim',lvl:'HARD+',diff:'hard',slop:.55,style:'hunter',sp:'SWAP',col:'#C8D0DC',img:'art/arena/grim-hallow.jpg',title:'THE SHADE'},
+ {name:'LORD CROWNE',tiles:'crowne',lvl:'EXPERT',diff:'expert',slop:.58,style:'all',sp:'WILD',col:'#C9A0F0',img:'art/arena/lord-crowne.jpg',title:'THE SILKEN BLADE'},
+ {name:'RED TIDE',tiles:'tide',lvl:'EXPERT · CHAMPION',diff:'champion',slop:.47,style:'hunterblock',sp:'TIDE',col:'#FFB38A',img:'art/arena/red-tide-portrait.jpg',title:'THE RISING BLOOD'}];
 // Gothic roster (Raven + helper, 2026-12-18): Brinehorn, Sweetbelle, Black Velvet, Doctor Helix, Sister Marrow, Grim Hallow, Lord Crowne, then Red Tide.
 // Rival tile styles (Phase 2). Dark plate tinted with the number's board color, rim in that color, numbers always bright cream with a dark outline.
 const TSTYLE={
@@ -671,10 +671,11 @@ const PROFILES={
   deb:(t,n,w)=>{for(let k=0;k<n;k++)tn(t+.05+k*.04,{f0:rnd(1800,2600),type:"square",len:.015,vol:.06,pan:rnd(-w,w)})},
   clx:t=>{tn(t,{f0:200,f1:2400,type:"sawtooth",len:.9,vol:.1,att:.4});nz(t+.9,{f0:4000,f1:300,len:.5,vol:.35,rev:.4});tn(t+.9,{f0:90,f1:40,len:.5,vol:.4});},
   win:t=>{[0,.12,.24].forEach((d,k)=>tn(t+d,{f0:600+k*300,type:"square",len:.08,vol:.1}));PROFILES.helix.clx(t+.35);}},
- marrow:{hit:(t,i,p)=>bell(t,{f:330-i*70,len:1+i*.6,vol:.18+i*.08,pan:p,rev:.4}),
-  brk:(t,i,p)=>bell(t,{f:196,len:2.2,vol:.22,pan:p,rev:.6}),
-  deb:(t,n,w)=>{for(let k=0;k<n;k++)bell(t+.07+k*.06,{f:rnd(1200,2000),parts:[1,2.76],len:.5,vol:.05,pan:rnd(-w,w),rev:.5})},
-  clx:t=>{[0,.45,.9].forEach((d,k)=>bell(t+d,{f:[147,196,131][k],len:3,vol:.3,pan:(k-1)*.5,rev:.7}));},
+ marrow:{ // Raven 2026-12-21: her bells glitched — long tails piled up on the phone. Shorter, capped, fewer bells at once.
+  hit:(t,i,p)=>bell(t,{f:330-Math.min(i,3)*50,len:Math.min(1.3,.8+i*.2),vol:Math.min(.22,.15+i*.03),pan:p,rev:.35,parts:[1,2.76,5.4]}),
+  brk:(t,i,p)=>bell(t,{f:196,len:1.3,vol:.18,pan:p,rev:.45,parts:[1,2.76,5.4]}),
+  deb:(t,n,w)=>{for(let k=0;k<Math.min(n,3);k++)bell(t+.07+k*.08,{f:rnd(1200,1800),parts:[1],len:.3,vol:.04,pan:rnd(-w,w),rev:.3})},
+  clx:t=>{[0,.45,.9].forEach((d,k)=>bell(t+d,{f:[147,196,131][k],len:1.8,vol:.22,pan:(k-1)*.5,rev:.5,parts:[1,2.76,5.4]}));},
   win:t=>{PROFILES.marrow.clx(t);}},
  grim:{hit:(t,i,p)=>{nz(t,{f0:300-i*80,type:"lowpass",q:.7,len:.18+i*.1,vol:.35+i*.15,pan:p})},
   brk:(t,i,p)=>{nz(t,{f0:800,f1:6000,q:3,len:.18,vol:.18,pan:p});tn(t+.15,{f0:3400,len:.5,vol:.05,pan:p,rev:.3})},
@@ -895,8 +896,8 @@ function cpuChoose(g,cards,mx,o){
   }
   const any=n=>opts[Math.floor(Math.random()*Math.min(n,opts.length))];
   let pick=opts[0];
-  if(o.diff==='hard'&&opts.length>1&&Math.random()<(o.slop!=null?o.slop:.25))pick=opts[1+Math.floor(Math.random()*Math.min(2,opts.length-1))];
-  if(o.diff==='medium')pick=any(3);
+  if((o.diff==='hard'||(LOOK[o.diff]&&o.slop))&&opts.length>1&&Math.random()<(o.slop!=null?o.slop:.25))pick=opts[1+Math.floor(Math.random()*Math.min(2,opts.length-1))];
+  if(o.diff==='medium')pick=Math.random()<(o.miss||0)?any(opts.length):any(o.wide||3); // miss: sometimes just plays anywhere
   if(o.diff==='easy'){const m=opts.filter(x=>x.s>20);pick=m.length&&(o.handLeft<=2||Math.random()<.55)?m[m.length-1-Math.floor(Math.random()*Math.ceil(m.length/2))]:any(opts.length);}
   return pick;
 }
@@ -905,7 +906,7 @@ async function cpuMove(){
   if(my!==gen||!isCPU()||busy)return;
   const hand=players[1].tiles,cards=mode===3?hand.slice(0,VISIBLE):[hand[0]];
   const rv=mode===3?RIVALS[arenaI]:null;
-  let pick=cpuChoose(grid,cards,maxN,{diff:gameDiff,slop:rv&&rv.slop,style:rv&&rv.style,mine:players[1].bestTile,opp:players[0].bestTile,
+  let pick=cpuChoose(grid,cards,maxN,{diff:gameDiff,slop:rv&&rv.slop,wide:rv&&rv.wide,miss:rv&&rv.miss,style:rv&&rv.style,mine:players[1].bestTile,opp:players[0].bestTile,
     oppCards:mode===3?players[0].tiles.slice(0,VISIBLE):null,myNext:hand.slice(cards.length,cards.length+1),blocked:blockK&&blockK.who===1?blockK.k:-1,handLeft:hand.length});
   const card=cards[pick.ci||0];players[1].sel=mode===3?(pick.ci||0):0; // the face-up card it chose
   // Arena: the rival's special tile, decided with the same move check

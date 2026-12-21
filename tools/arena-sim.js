@@ -1,4 +1,4 @@
-// Plays each Arena rival's brain against a steady "good player" (always its best move) many times
+// Plays each Arena rival's brain against a casual player (one of its 3 best moves; REF=best for an always-best player) many times
 // and prints win rates, so the difficulty labels can be checked. Run: node tools/arena-sim.js [games]
 const { chromium } = require('playwright'); const path = require('path');
 (async () => {
@@ -6,7 +6,7 @@ const { chromium } = require('playwright'); const path = require('path');
   const b = await chromium.launch({ executablePath: process.env.PW_CHROME || undefined, args: ['--allow-file-access-from-files'] });
   const pg = await b.newPage(); await pg.goto('file://' + path.resolve(__dirname, '../index.html'));
   const only = process.argv[3] ? JSON.parse(process.argv[3]) : null; // tuning: {"look":{...},"style":...}
-  const res = await pg.evaluate(([N, only]) => {
+  const res = await pg.evaluate(([N, only, REF, CFG]) => {
     if (only && only.look) LOOK.champion = only.look;
     S.winBy = 'score'; S.sound = false;
     function turn(st, who, o) {
@@ -28,11 +28,11 @@ const { chromium } = require('playwright'); const path = require('path');
       while ((st.p[0].tiles.length || st.p[1].tiles.length) && guard++ < 400) { if (st.p[w].tiles.length) turn(st, w, w ? oB : oA); w = 1 - w; }
       return st.p[1].score > st.p[0].score ? 1 : st.p[1].score === st.p[0].score ? .5 : 0;
     }
-    const ref = { diff: 'hard', slop: 0 }, out = [];
-    for (const R of (only ? RIVALS.slice(6) : RIVALS)) { let w = 0; const o = { diff: R.diff, slop: R.slop, style: only && 'style' in only && R.diff === 'champion' ? only.style : R.style };
+    const ref = REF === 'best' ? { diff: 'hard', slop: 0 } : { diff: 'medium' }, out = [];
+    for (const R of (CFG ? CFG.map(c => ({ lvl: '', ...c })) : only ? RIVALS.slice(6) : RIVALS)) { let w = 0; const o = { diff: R.diff, slop: R.slop, wide: R.wide, miss: R.miss, style: only && 'style' in only && R.diff === 'champion' ? only.style : R.style };
       for (let i = 0; i < N; i++) w += match(ref, o, i % 2); out.push([R.name, R.lvl, Math.round(100 * w / N)]); }
     return out;
-  }, [N, only]);
+  }, [N, only, process.env.REF || 'casual', process.env.CFG ? JSON.parse(process.env.CFG) : null]);
   for (const [n, l, w] of res) console.log(`${n.padEnd(14)} ${l.padEnd(18)} wins ${w}%`);
   await b.close();
 })();
