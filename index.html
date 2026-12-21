@@ -233,7 +233,7 @@ const RIVALS=[
  {name:'SISTER MARROW',tiles:'marrow',lvl:'HARD',diff:'hard',slop:.25,style:'careful',sp:'UNDO',col:'#E8D9B5',img:'art/arena/sister-marrow.jpg',title:'THE PENITENT'},
  {name:'GRIM HALLOW',tiles:'grim',lvl:'HARD+',diff:'hard',slop:.1,style:'hunter',sp:'SWAP',col:'#C8D0DC',img:'art/arena/grim-hallow.jpg',title:'THE SHADE'},
  {name:'LORD CROWNE',tiles:'crowne',lvl:'EXPERT',diff:'expert',style:'all',sp:'WILD',col:'#C9A0F0',img:'art/arena/lord-crowne.jpg',title:'THE SILKEN BLADE'},
- {name:'RED TIDE',tiles:'tide',lvl:'EXPERT · CHAMPION',diff:'expert',style:'hunterblock',sp:'TIDE',col:'#FFB38A',img:'art/arena/red-tide-portrait.jpg',title:'THE RISING BLOOD'}];
+ {name:'RED TIDE',tiles:'tide',lvl:'EXPERT · CHAMPION',diff:'champion',style:'hunterblock',sp:'TIDE',col:'#FFB38A',img:'art/arena/red-tide-portrait.jpg',title:'THE RISING BLOOD'}];
 // Gothic roster (Raven + helper, 2026-12-18): Brinehorn, Sweetbelle, Black Velvet, Doctor Helix, Sister Marrow, Grim Hallow, Lord Crowne, then Red Tide.
 // Rival tile styles (Phase 2). Dark plate tinted with the number's board color, rim in that color, numbers always bright cream with a dark outline.
 const TSTYLE={
@@ -861,8 +861,8 @@ function persona(m,st){switch(st){
  case'hunter':return m.best*35;
  case'all':return m.n*15+m.best*15-pairsLeft(m.g)*5;
  case'hunterblock':return m.best*35-pairsLeft(m.g)*10;}return 0;}
-function evalMove(g0,r,c,card,mx,ctx,st){
-  const m=simMove(g0,r,c,card,mx),pb=st?persona(m,st):0;
+function evalMove(g0,r,c,card,mx,ctx,st,pw=1){
+  const m=simMove(g0,r,c,card,mx),pb=st?persona(m,st)*pw:0;
   if(!(ctx&&S.winBy==='tile'))return m.pts+m.n*25+m.best*(S.winBy==='tile'?60:15)+pb;
   const mine=Math.max(ctx.mine,m.best);
   let v=(m.best>ctx.opp?100000:0)+(m.best>ctx.mine?20000:0)+mine*3000+m.pts*0.05;
@@ -876,20 +876,37 @@ function evalMove(g0,r,c,card,mx,ctx,st){
   return v+pb;
 }
 
+// The computer's choice of card + tile, for every level (Raven 2026-12-21: each level must really play at its label).
+// medium: one of its 3 best moves · hard: best move, but a weaker one o.slop of the time ·
+// expert: best move after checking your best reply · champion: expert + its own next move, never careless.
+const LOOK={expert:{k:8,opp:.7,next:0,pw:1},champion:{k:14,opp:.9,next:.45,pw:0}}; // pw: how much the play style bends the champion's choice
+function cpuChoose(g,cards,mx,o){
+  const tileMode=S.winBy==='tile',lk=LOOK[o.diff],ctx=lk&&tileMode?{mine:o.mine,opp:o.opp,look:true}:null,opts=[],seen=new Set();
+  cards.forEach((cv,ci)=>{if(seen.has(cv))return;seen.add(cv);
+    for(let r=0;r<GS;r++)for(let c=0;c<GS;c++)if(g[r][c]&&o.blocked!==r*GS+c)opts.push({r,c,ci,s:evalMove(g,r,c,cv,mx,ctx,o.style,lk?lk.pw:1)+Math.random()*5});});
+  opts.sort((a,b)=>b.s-a.s);
+  if(lk&&!tileMode&&opts.length){ // score mode look-ahead: what's the other player's best reply, and (champion) my follow-up
+    const oc=o.oppCards&&o.oppCards.length?o.oppCards:[1,-1,2,-2,3,-3],cand=opts.slice(0,lk.k);
+    for(const op of cand){const m=simMove(g,op.r,op.c,cards[op.ci],mx);let rep=0;
+      for(const cv of new Set(oc)){if(cv==='x2')continue;for(let r=0;r<GS;r++)for(let c=0;c<GS;c++)if(m.g[r][c]){const p=simMove(m.g,r,c,cv,m.mx).pts;if(p>rep)rep=p;}}
+      let nx=0;if(lk.next){const left=cards.filter((_,i)=>i!==op.ci).concat(o.myNext||[]);for(const cv of new Set(left)){if(cv==='x2')continue;for(let r=0;r<GS;r++)for(let c=0;c<GS;c++)if(m.g[r][c]){const p=simMove(m.g,r,c,cv,m.mx).pts;if(p>nx)nx=p;}}}
+      op.s+=-lk.opp*rep+lk.next*nx;}
+    cand.sort((a,b)=>b.s-a.s);opts.splice(0,cand.length,...cand);
+  }
+  const any=n=>opts[Math.floor(Math.random()*Math.min(n,opts.length))];
+  let pick=opts[0];
+  if(o.diff==='hard'&&opts.length>1&&Math.random()<(o.slop!=null?o.slop:.25))pick=opts[1+Math.floor(Math.random()*Math.min(2,opts.length-1))];
+  if(o.diff==='medium')pick=any(3);
+  if(o.diff==='easy'){const m=opts.filter(x=>x.s>20);pick=m.length&&(o.handLeft<=2||Math.random()<.55)?m[m.length-1-Math.floor(Math.random()*Math.ceil(m.length/2))]:any(opts.length);}
+  return pick;
+}
 async function cpuMove(){
   const my=gen;await sleep(700);
   if(my!==gen||!isCPU()||busy)return;
-  const hand=players[1].tiles,cards=mode===3?hand.slice(0,VISIBLE):[hand[0]],opts=[];
-  const ctx=gameDiff==='expert'?{mine:players[1].bestTile,opp:players[0].bestTile,look:true}:null;
+  const hand=players[1].tiles,cards=mode===3?hand.slice(0,VISIBLE):[hand[0]];
   const rv=mode===3?RIVALS[arenaI]:null;
-  const seen=new Set();cards.forEach((cv,ci)=>{if(seen.has(cv))return;seen.add(cv); // same value twice = same moves
-    for(let r=0;r<GS;r++)for(let c=0;c<GS;c++)if(grid[r][c]&&!(blockK&&blockK.who===1&&blockK.k===r*GS+c))opts.push({r,c,ci,s:evalMove(grid,r,c,cv,maxN,ctx,rv&&rv.style)+Math.random()*5});});
-  opts.sort((a,b)=>b.s-a.s);
-  const any=n=>opts[Math.floor(Math.random()*Math.min(n,opts.length))];
-  let pick=opts[0];
-  if(gameDiff==='hard'&&opts.length>1&&Math.random()<(rv&&rv.slop!=null?rv.slop:.25))pick=opts[1+Math.floor(Math.random()*Math.min(2,opts.length-1))]; // hard: a lesser move about 1 in 4
-  if(gameDiff==='medium')pick=any(3);
-  if(gameDiff==='easy'){const m=opts.filter(o=>o.s>20);pick=m.length&&(players[1].tiles.length<=2||Math.random()<.55)?m[m.length-1-Math.floor(Math.random()*Math.ceil(m.length/2))]:any(opts.length);} // easy: weakest merges, so it keeps earning cards
+  let pick=cpuChoose(grid,cards,maxN,{diff:gameDiff,slop:rv&&rv.slop,style:rv&&rv.style,mine:players[1].bestTile,opp:players[0].bestTile,
+    oppCards:mode===3?players[0].tiles.slice(0,VISIBLE):null,myNext:hand.slice(cards.length,cards.length+1),blocked:blockK&&blockK.who===1?blockK.k:-1,handLeft:hand.length});
   const card=cards[pick.ci||0];players[1].sel=mode===3?(pick.ci||0):0; // the face-up card it chose
   // Arena: the rival's special tile, decided with the same move check
   let act=null;

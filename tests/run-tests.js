@@ -124,7 +124,7 @@ const path = require('path');
     }
     // Arena ladder (2026-12-18)
     {
-      t('arena: 8 rivals, Red Tide is the champion with Raven\'s portrait', RIVALS.length === 8 && RIVALS[7].name === 'RED TIDE' && RIVALS[7].img === 'art/arena/red-tide-portrait.jpg' && RIVALS[0].diff === 'medium' && RIVALS[7].diff === 'expert');
+      t('arena: 8 rivals, Red Tide is the champion with Raven\'s portrait', RIVALS.length === 8 && RIVALS[7].name === 'RED TIDE' && RIVALS[7].img === 'art/arena/red-tide-portrait.jpg' && RIVALS[0].diff === 'medium' && RIVALS[7].diff === 'champion');
       t('arena: rival colors are never red', RIVALS.every(R => !/^#FF(00|1|2|3|4)/i.test(R.col)));
       const keepAR = JSON.stringify(AR), keepWin = S.winBy; S.winBy = 'score';
       AR = { open: 1, rec: [], champ: false };
@@ -307,7 +307,7 @@ const path = require('path');
     const want = [['BRINEHORN','MEDIUM','SHIFT','grab'],['SWEETBELLE','MEDIUM','REROLL','steady'],['BLACK VELVET','MEDIUM+','BLOCK','block'],['DOCTOR HELIX','HARD','DOUBLE','combo'],['SISTER MARROW','HARD','UNDO','careful'],['GRIM HALLOW','HARD+','SWAP','hunter'],['LORD CROWNE','EXPERT','WILD','all'],['RED TIDE','EXPERT · CHAMPION','TIDE','hunterblock']];
     t('exactly eight opponents', RIVALS.length === 8);
     t('the seven new rivals in order, Red Tide last as champion', want.every((w, i) => RIVALS[i].name === w[0]));
-    t('difficulty order kept', want.every((w, i) => RIVALS[i].lvl === w[1]) && RIVALS.map(R => R.diff).join() === 'medium,medium,hard,hard,hard,hard,expert,expert');
+    t('difficulty order kept', want.every((w, i) => RIVALS[i].lvl === w[1]) && RIVALS.map(R => R.diff).join() === 'medium,medium,hard,hard,hard,hard,expert,champion');
     t('every rival keeps its special', want.every((w, i) => RIVALS[i].sp === w[2]));
     t('every rival keeps its personality', want.every((w, i) => RIVALS[i].style === w[3]));
     t('every rival has a valid tile style', RIVALS.every(R => TSTYLE[R.tiles]));
@@ -477,6 +477,20 @@ const path = require('path');
     return out;
   });
   results.push(...lay);
+  const lvl = await pg.evaluate(() => {
+    const out = []; const t = (n, ok) => out.push([n, !!ok]); S.winBy = 'score';
+    t('Red Tide plays at champion level, Lord Crowne at expert', RIVALS[7].diff === 'champion' && RIVALS[6].diff === 'expert');
+    t('each level looks further ahead than the one below', LOOK.champion.k > LOOK.expert.k && LOOK.champion.next > LOOK.expert.next && LOOK.champion.opp >= LOOK.expert.opp);
+    t('the hard rivals get more careful down the ladder', RIVALS[2].slop > RIVALS[3].slop && RIVALS[3].slop >= RIVALS[4].slop && RIVALS[4].slop > RIVALS[5].slop);
+    const g = makeGrid(); let ok = true, slow = 0;
+    for (const d of ['easy', 'medium', 'hard', 'expert', 'champion']) { const t0 = performance.now(); const p = cpuChoose(g, [2, -1], START_MAX, { diff: d, slop: .2, style: 'hunter', mine: 0, opp: 0, oppCards: [1, 3], myNext: [-2], blocked: -1, handLeft: 5 }); slow = Math.max(slow, performance.now() - t0); ok = ok && p && g[p.r][p.c] > 0 && (p.ci === 0 || p.ci === 1); }
+    t('every level picks a real tile and card', ok);
+    t('the deepest thinker still moves fast (' + Math.round(slow) + ' ms)', slow < 400);
+    const b = makeGrid(); const k = b[0][0]; const p = cpuChoose(b, [1], START_MAX, { diff: 'expert', mine: 0, opp: 0, oppCards: [1], blocked: 0, handLeft: 3 });
+    t('look-ahead levels still respect a BLOCKed tile', !(p.r === 0 && p.c === 0));
+    return out;
+  });
+  results.push(...lvl);
   { const fs = require('fs'), R2 = p => require('path').join(__dirname, '..', p), mj = fs.readFileSync(R2('android/src/com/ravens/mergegrid/MainActivity.java'), 'utf8');
     results.push(['APK stops all sound when minimized', /onPause\(\)[\s\S]*apppause/.test(mj) && /onResume\(\)[\s\S]*appresume/.test(mj)]);
     results.push(['APK ships the big portraits', fs.readFileSync(R2('android/build.sh'), 'utf8').includes('art/arena/big')]); }
