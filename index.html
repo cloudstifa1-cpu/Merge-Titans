@@ -12,7 +12,12 @@
   <link rel="icon" type="image/png" href="icon.png"/>
   <meta name="apple-mobile-web-app-title" content="Merge Titans"/>
   <title>Merge Titans</title>
-  <style>@font-face{font-family:Orbitron;font-weight:700;src:url(fonts/orbitron-latin-700-normal.woff2) format("woff2");}@font-face{font-family:Orbitron;font-weight:900;src:url(fonts/orbitron-latin-900-normal.woff2) format("woff2");}</style>
+  <style>@font-face{font-family:Orbitron;font-weight:700;src:url(fonts/orbitron-latin-700-normal.woff2) format("woff2");}@font-face{font-family:Orbitron;font-weight:900;src:url(fonts/orbitron-latin-900-normal.woff2) format("woff2");}.spinfo{position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:18px}
+.spbox{max-width:360px;width:100%;background:#15110b;border:2px solid #E8C873;border-radius:14px;padding:18px 16px;text-align:center;color:#FFF6DE}
+.sptitle{font:700 26px Georgia,serif;color:#FFE7A8;letter-spacing:1px;margin-bottom:8px}.spwhat{font-size:19px;font-weight:700;margin-bottom:8px}
+.sphow{font-size:17px;line-height:1.4;margin-bottom:8px}.spone{font-size:15px;color:#F2E6C8;margin-bottom:14px}.spwait{font-size:16px;color:#FFE7A8;margin:8px 0}
+.spbtns{display:flex;flex-direction:column;gap:10px;align-items:center}.spbtns button{min-width:200px;font-size:19px;padding:12px}
+</style>
   <style>
     *{box-sizing:border-box;margin:0;padding:0;}
     body{background:#07070f;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;font-family:'Orbitron','Courier New',monospace;}
@@ -246,8 +251,8 @@ const TSTYLE={
  iron:{base:'#15171a',mix:.2,r:3,rim:4,trim:'#9AA3AD',motif:'rivets'},
  tide:{base:'#36101a',mix:.09,r:4,rim:3,trim:'#B08A6A',motif:'candle',font:"Georgia,'Times New Roman',serif",num:'rose',spot:[.32,.74]},
  velvet:{base:'#0a0607',mix:.08,r:4,rim:2,motif:'glass',row:0,ny:.74,g:['#FFFFFF','#FFF0F2','#FFB3BE'],glow:'rgba(255,40,60,.75)',nc:'#FFF0F2',spot:[.25,.6]},
- brine:{base:'#17120c',mix:.08,r:4,rim:3,trim:'#B08A50',motif:'rivets',row:1,ny:.74,g:['#FFF6DE','#F6D49A','#D9A860'],nc:'#F6D49A',spot:[.25,.6]},
- pixie:{base:'#0f1a0e',mix:.18,r:6,rim:3,motif:'stone',row:2,ny:.74,g:['#FFF6E6','#FFD0DA','#F29AB2'],nc:'#FFD0DA',spot:[.25,.6]},
+ brine:{base:'#17120c',mix:.08,r:4,rim:3,trim:'#B08A50',motif:'rivets',row:1,ny:.64,fz:1.45,g:['#FFF6DE','#F6D49A','#D9A860'],nc:'#F6D49A',spot:[.25,.6]},
+ pixie:{base:'#0f1a0e',mix:.18,r:6,rim:3,motif:'stone',row:2,ny:.64,fz:1.45,g:['#FFF6E6','#FFD0DA','#F29AB2'],nc:'#FFD0DA',spot:[.25,.6]},
  helix:{base:'#0b1a12',mix:.2,r:4,rim:3,motif:'glass',row:3,ny:.74,g:['#FFFFFF','#E6F2EA','#B8CCBF'],glow:'rgba(60,255,120,.45)',nc:'#E6F2EA',spot:[.25,.6]},
  marrow:{base:'#1a140c',mix:.18,r:4,rim:3,trim:'#C9A66A',motif:'halo',row:4,ny:.74,g:['#FFFBEF','#F2E6C8','#D8C49A'],nc:'#F2E6C8',spot:[.25,.6]},
  grim:{base:'#121417',mix:.18,r:4,rim:3,trim:'#9AA3AD',motif:'fang',row:5,ny:.74,g:['#FFFFFF','#E4E8EE','#B4BCC6'],glow:'rgba(80,150,255,.45)',nc:'#E4E8EE',spot:[.25,.6]},
@@ -285,7 +290,7 @@ function styleFill(st,v){const S0=TSTYLE[st],a=hexRGB(S0.base),b=hexRGB(gp(v).bg
 function lum(h){return hexRGB(h).map(x=>{x/=255;return x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4);}).reduce((s,x,i)=>s+x*[.2126,.7152,.0722][i],0);}
 function contrast(a,b){const x=lum(a),y=lum(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05);}
 // Special tiles (Phase 3): each player brings one and can use it once per Arena match.
-const SPECIALS={UNDO:'Take back your last move',REROLL:'Swap your next card for a new one',SHIFT:'Add +1 to any tile without using a card',BLOCK:'Lock one tile so the rival can\'t tap it next turn',DOUBLE:'Your next move scores ×2',SWAP:'Swap two tiles that touch',WILD:'Play a card of any size from −3 to +3',TIDE:'Every tile in one row goes up +1'};
+const SPECIALS={UNDO:'Take back your last move',REROLL:'Swap your next card for a new one',SHIFT:'Add +1 to any tile without using a card',BLOCK:'Lock one tile so the rival can\'t tap it next turn',DOUBLE:'Take two turns in a row',SWAP:'Swap two tiles that touch',WILD:'Play a card of any size from −3 to +3',TIDE:'Every tile in one row goes up +1'};
 function spUnlocked(){return Object.keys(SPECIALS);} // every special open (Raven, 2026-12-18)
 function tideRow(g0,r){const g=g0.map(x=>[...x]);for(let c=0;c<GS;c++)if(g[r][c])g[r][c]++;return g;}
 function swapCells(g0,a,b){const g=g0.map(x=>[...x]),ar=Math.floor(a/GS),ac=a%GS,br=Math.floor(b/GS),bc2=b%GS;[g[ar][ac],g[br][bc2]]=[g[br][bc2],g[ar][ac]];return g;}
@@ -401,7 +406,7 @@ function artTile(v,T){
   const dh=CELL,dw=CELL*PW/PH,x=PAD+(CELL-dw)/2,y=PAD,col=plateCol(v,T);   // every rival has five plate designs (Lord Crowne's 4th and 5th added 2026-12-19)
   g.save();g.shadowColor="rgba(0,0,0,.7)";g.shadowBlur=6;g.shadowOffsetY=3;g.fillStyle="#0a0808";g.fillRect(x,y,dw,dh);g.restore();
   g.drawImage(RSHEET,col*PW,T.row*PH,PW,PH,x,y,dw,dh);
-  const fs=Math.round(CELL*(v>=10?.28:.38)),cx=x+dw/2,cy=y+dh*T.ny;
+  const fs=Math.round(CELL*(v>=10?.28:.38)*(T.fz||1)),cx=x+dw/2,cy=y+dh*T.ny; // fz: bigger numbers (Raven 2026-12-21: Brinehorn + Sweetbelle as big as yours)
   g.font=`bold ${fs}px Georgia,'Times New Roman',serif`;g.textAlign="center";g.textBaseline="middle";g.lineJoin="round";
   g.save();g.shadowColor="rgba(0,0,0,.9)";g.shadowBlur=3;g.shadowOffsetX=1;g.shadowOffsetY=2;g.lineWidth=3.5;g.strokeStyle="#080505";g.strokeText(String(v),cx,cy);g.restore();
   const gg=g.createLinearGradient(0,cy-fs/2,0,cy+fs/2);gg.addColorStop(0,T.g[0]);gg.addColorStop(.55,T.g[1]);gg.addColorStop(1,T.g[2]);
@@ -516,9 +521,18 @@ function panelStyle(i){if(i===1)return RIVALS[arenaI].tiles;const t=myTiles();re
 function panelAccent(i){return i===1?RIVALS[arenaI].col:(myTiles()&&RIVALS.find(R=>R.tiles===myTiles())||{col:'#E8C063'}).col;}
 function spCard(p,i){if(!p.sp)return'';const mine=i===0,used=p.spUsed,armed=mine&&spMode,
   ready=mine&&!used&&!gameOver&&!busy&&!isCPU()&&turn%2===0&&(p.sp!=='UNDO'||(undoSnap&&!undoUsed));
-  return`<button class="spcard${used?' used':ready?' ready':''}${armed?' armed':''}" ${ready||armed?'onclick="tapSpecial()"':''} aria-label="special ${p.sp}"><span class="bolt">⚡</span>${p.sp}${used?'<br>USED':p.dbl?'<br>×2':''}</button>`;}
+  return`<button class="spcard${used?' used':ready?' ready':''}${armed?' armed':''}" ${armed||(mine&&!used&&!gameOver)?'onclick="tapSpecial()"':!mine&&!used?'onclick="spInfo(players[1],true)"':''} aria-label="special ${p.sp}"><span class="bolt">⚡</span>${p.sp}${used?'<br>USED':p.dbl?'<br>GO TWICE':''}</button>`;}
 // Tapping your power-up card: use it (UNDO takes back your last move), or cancel a special you're aiming
-function tapSpecial(){if(spMode)return cancelSp();const p=players[0];if(!p||p.spUsed)return;
+// Raven 2026-12-21: tapping a power-up first explains it, then USE IT / NOT NOW
+const SPHOW={UNDO:'Your last move is taken back and you play that turn again.',REROLL:'Your card is swapped for a new random card. It is still your turn.',SHIFT:'After you tap USE IT, tap any tile. It goes up +1 and you keep your card.',BLOCK:'After you tap USE IT, tap a tile. Your rival can\'t play on it next turn.',DOUBLE:'You play two moves in a row. Your rival waits until both are done.',SWAP:'After you tap USE IT, tap a tile, then a tile touching it. They trade places.',WILD:'After you tap USE IT, pick a card from −3 to +3, then tap a tile.',TIDE:'After you tap USE IT, tap a tile. Every tile in its row goes up +1.'};
+function spCanUse(p){return p.sp==='UNDO'?!!(undoSnap&&!undoUsed&&!busy&&!isCPU()):(mode===3&&!busy&&!gameOver&&!isCPU()&&turn%2===0);}
+function tapSpecial(){if(spMode)return cancelSp();const p=players[0];if(!p||p.spUsed)return;spInfo(p);}
+function spInfo(p,theirs){closeSpInfo();const ok=!theirs&&spCanUse(p),d=document.createElement('div');d.id='spinfo';d.className='spinfo';
+  d.innerHTML=`<div class="spbox"><div class="sptitle">⚡ ${p.sp}</div><div class="spwhat">${SPECIALS[p.sp]}.</div><div class="sphow">${SPHOW[p.sp]}</div><div class="spone">${theirs?RIVALS[arenaI].name+' can use it once each game. '+SPUSE[p.sp]:'You can use it once each game.'}</div>
+  <div class="spbtns">${ok?'<button class="play-again" onclick="closeSpInfo();spGo()">USE IT</button>':(theirs?'':'<div class="spwait">'+(p.sp==='UNDO'?'Make a move first.':'Wait for your turn.')+'</div>')}<button class="restart-btn sp-btn" onclick="closeSpInfo()">${theirs?'OK':'NOT NOW'}</button></div></div>`;
+  d.onclick=e=>{if(e.target===d)closeSpInfo();};document.body.appendChild(d);}
+function closeSpInfo(){const d=document.getElementById('spinfo');if(d)d.remove();}
+function spGo(){const p=players[0];if(!p||p.spUsed)return;
   if(p.sp==='UNDO'){if(undoSnap&&!undoUsed&&!busy&&!isCPU()){undo();AM.say(playerChar(),'special');}return;}useSpecial();}
 function arenaPanel(p,i){const a=i===(turn%2)&&!gameOver,st=panelStyle(i),R=RIVALS[arenaI],pic=i===1?(R.img?`<img class="apic" src="${R.img}" alt="">`:`<div class="apic" style="background:${R.col}">${R.name[0]}</div>`):`<div class="apic" style="background:url(${platePic(st)}) center/cover"></div>`;
   return`<div class="apanel${a?' turn':''}" style="--ac:${panelAccent(i)};--bg:linear-gradient(rgba(0,0,0,.62),rgba(0,0,0,.72)),url(${platePic(st)}) center 80%/170% auto;--plate:linear-gradient(rgba(0,0,0,.35),rgba(0,0,0,.55)),url(${platePic(st)})">${pic}
@@ -651,10 +665,10 @@ const PROFILES={
   deb:(t,n,w)=>{for(let k=0;k<n;k++)nz(t+.05+k*.035,{f0:rnd(1500,3000),len:.05,vol:.1,pan:rnd(-w,w)})},
   clx:t=>{nz(t,{f0:180,f1:60,type:"lowpass",q:.7,len:1.6,vol:.45,att:.15,rev:.5});for(let k=0;k<4;k++)PROFILES.tide.hit(t+.18*k,1,rnd(-.8,.8));},
   win:t=>{PROFILES.tide.clx(t);}},
- brine:{hit:(t,i,p)=>{bell(t,{f:180-i*40,parts:[1,2.76,5.4],len:.5+i*.3,vol:.2+i*.1,pan:p,rev:.2});nz(t,{f0:900,len:.08,vol:.25,pan:p})},
+ brine:{hit:(t,i,p)=>{bell(t,{f:180-Math.min(i,3)*30,parts:[1,2.76],len:Math.min(.9,.5+i*.15),vol:Math.min(.24,.18+i*.03),pan:p,rev:.2});nz(t,{f0:900,len:.08,vol:.18,pan:p})}, // capped 2026-12-21: piled up under your voice
   brk:(t,i,p)=>{nz(t,{f0:2600,type:"highpass",len:.07,vol:.3,pan:p});tn(t,{f0:900,f1:300,type:"square",len:.04,vol:.08,pan:p})},
-  deb:(t,n,w)=>{for(let k=0;k<n;k++)bell(t+.06+k*.05,{f:rnd(700,1400),parts:[1,2.4],len:.12,vol:.06,pan:rnd(-w,w)})},
-  clx:t=>{tn(t,{f0:90,f1:35,len:.8,vol:.55,rev:.4});bell(t+.02,{f:110,len:2,vol:.35,rev:.5});PROFILES.brine.deb(t+.1,8,.9);},
+  deb:(t,n,w)=>{for(let k=0;k<Math.min(n,4);k++)bell(t+.06+k*.06,{f:rnd(700,1400),parts:[1],len:.12,vol:.05,pan:rnd(-w,w)})},
+  clx:t=>{tn(t,{f0:90,f1:35,len:.8,vol:.35,rev:.4});bell(t+.02,{f:110,len:1.4,vol:.24,rev:.4,parts:[1,2.76,5.4]});PROFILES.brine.deb(t+.1,4,.9);},
   win:t=>{for(let k=0;k<3;k++)PROFILES.brine.hit(t+k*.22,1,(k-1)*.6);}},
  pixie:{hit:(t,i,p)=>{tn(t,{f0:1320+i*400,len:.35,vol:.16+i*.06,pan:p,rev:.3});tn(t,{f0:1980+i*600,len:.25,vol:.08,pan:-p,rev:.3})},
   brk:(t,i,p)=>tn(t,{f0:500,f1:2400,len:.08,vol:.18,pan:p}),
@@ -794,14 +808,14 @@ async function handleClick(r,c,fromCPU,act){
     renderGrid();await w(16);
   }
   if(typeof AM!=='undefined')AM.chainEnd();
-  if(player.dbl&&pts>0)pts*=2;
-  if(pts>0)showPop("+"+pts.toLocaleString()+(player.dbl?" (×2)":""));
+  const again=!!player.dbl; // DOUBLE (Raven 2026-12-21): two turns in a row, not ×2 points
+  if(pts>0)showPop("+"+pts.toLocaleString());
   maxN=curMax;
   players=players.map((p,i)=>{if(i!==ci)return p;const tn=(p.turns||0)+1,t=earnCards(act&&act.keep?p.tiles.slice():p.tiles.filter((_,j)=>j!==si),mergeCount,tn);return{...p,score:p.score+pts,tiles:t,bestTile:newBest,turns:tn,dbl:false,sel:0};});
   if(blockK&&blockK.who===ci)blockK=null;
   const wasOut=isOut(players[ci]);
   if(shouldEnd(players)){gameOver=true;finishGame();}
-  else{if(wasOut){const o=players[ci],l=players[1-ci];showPop(o.name==="YOU"?"OUT OF CARDS — "+l.name+" MUST PASS YOU":o.name+" IS OUT — "+l.name+" MUST PASS","callout outmsg");}turn++;if(isOut(players[turn%2]))turn++;}
+  else{if(wasOut){const o=players[ci],l=players[1-ci];showPop(o.name==="YOU"?"OUT OF CARDS — "+l.name+" MUST PASS YOU":o.name+" IS OUT — "+l.name+" MUST PASS","callout outmsg");}if(again&&!wasOut){showPop("GO AGAIN","callout");}else{turn++;if(isOut(players[turn%2]))turn++;}}
   }catch(e){return;}
   busy=false;
   if(gameOver)clearState();else saveState();
@@ -958,7 +972,7 @@ function useSpecial(){
   if(mode!==3||busy||gameOver||isCPU()||turn%2!==0)return;const p=players[0];if(!p.sp||p.spUsed)return;
   sfx.special();if(mode===3)AM.say(playerChar(),'special');
   if(p.sp==='REROLL'){if(!p.tiles.length)return;p.spUsed=true;p.tiles[selIdx(p)]=randCard(maxN);showPop("REROLL","callout");}
-  else if(p.sp==='DOUBLE'){p.spUsed=true;p.dbl=true;showPop("NEXT MOVE ×2","callout");}
+  else if(p.sp==='DOUBLE'){p.spUsed=true;p.dbl=true;showPop("TWO TURNS IN A ROW","callout");}
   else if(p.sp!=='UNDO'){spMode={kind:p.sp,card:null};selK=-1;}
   saveState();renderPlayers();renderHint();
 }
@@ -1032,7 +1046,7 @@ function pickRival(i){arenaGo(i,true);} // older callers: show that rival's page
 const BIG={brine:'brinehorn',pixie:'pixie-glade',velvet:'black-velvet',helix:'doctor-helix',marrow:'sister-marrow',grim:'grim-hallow',crowne:'lord-crowne',tide:'red-tide'};
 const BIO={brine:'A rough-and-tumble brawler who plays by pure instinct and brute force.',pixie:'Cheerful, curious, and endlessly optimistic. Victory is a delightful game.',velvet:'A seductive and cunning rival who turns beauty into a weapon.',helix:'A cold, methodical genius who treats every match as a scientific experiment.',marrow:'A devout, disciplined opponent who believes every victory is divine judgment.',grim:'A silent, resourceful rival who wins through patience, traps and precision.',crowne:'A charming schemer who wins through deception and control.',tide:'A relentless, obsessive tactician who feeds on mental dominance. The champion.'};
 const PLAYSTYLE={grab:'Grabs any merge it can see.',steady:'Slow and steady, one merge at a time.',block:'Leaves you as few openings as possible.',combo:'Hunts long chain reactions.',careful:'Careful: rarely gives you an opening.',hunter:'Chases the biggest tiles on the board.',all:'Balanced: chains, big tiles and defense.',hunterblock:'Chases big tiles and shuts you down.'};
-const SPUSE={UNDO:'Takes back a move that scored nothing, then moves again.',REROLL:'Swaps its card when it has no merge.',SHIFT:'Uses it when +1 on a tile beats its normal move.',BLOCK:'Locks the tile you would score most on, right after its move.',DOUBLE:'Saves it for a big move to score ×2.',SWAP:'Swaps two touching tiles when that makes a merge.',WILD:'Picks the card size that makes the best merge.',TIDE:'Raises a whole row when that makes a big merge.'};
+const SPUSE={UNDO:'Takes back a move that scored nothing, then moves again.',REROLL:'Swaps its card when it has no merge.',SHIFT:'Uses it when +1 on a tile beats its normal move.',BLOCK:'Locks the tile you would score most on, right after its move.',DOUBLE:'Saves it for a big move, then goes again.',SWAP:'Swaps two touching tiles when that makes a merge.',WILD:'Picks the card size that makes the best merge.',TIDE:'Raises a whole row when that makes a big merge.'};
 const STARS={MEDIUM:2,'MEDIUM+':3,HARD:4,'HARD+':4.5,EXPERT:5};
 function showRival(i){const R=RIVALS[i];if(!R)return;hideAll();const el=document.getElementById("arena");el.hidden=false;AR.sel=i;save('mt_arena',AR);
   const rec=AR.rec[i]||[0,0],lv=R.lvl.split(' ')[0],st=STARS[lv]||3,stars='★'.repeat(Math.floor(st))+(st%1?'½':'')+'☆'.repeat(5-Math.ceil(st));
