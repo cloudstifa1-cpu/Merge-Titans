@@ -407,6 +407,14 @@ const path = require('path');
     t('your panel is above the board, the rival\'s below it', P.length === 2 && P[0].getBoundingClientRect().bottom <= board.top + 2 && P[1].getBoundingClientRect().top >= board.bottom - 2);
     t('panels show name, score, best and the face-up hand', P.every(x => x.querySelector('.ascore') && /BEST/.test(x.innerText) && x.querySelectorAll('.htile.ah').length === 2) && /DOCTOR HELIX/.test(P[1].innerText));
     t('each panel wears its character\'s look (accent + plate picture)', P[1].getAttribute('style').includes(RIVALS[3].col) && /url\(data:image/.test(P[1].getAttribute('style')));
+    { const old = players.map(q => q.score); let ok = true, top = true, face = true, big = true, whole = true;
+      for (let k = 0; k < 8; k++) { arenaI = k; players[1].name = RIVALS[k].name; players.forEach(q => q.score = 1234567); renderPlayers();
+        for (const x of document.querySelectorAll('.apanel')) { const b = x.getBoundingClientRect(), q = c => x.querySelector(c).getBoundingClientRect(), h = q('.hbox'), sc = q('.ascore'), n = q('.aname'), pic = q('.apic'), sp = q('.spcard'), be = q('.abot .abest');
+          ok = ok && sc.top >= h.bottom - .5 && sc.bottom <= b.bottom && be.right <= sp.left && x.querySelector('.ainfo').scrollWidth <= x.querySelector('.ainfo').clientWidth + 1 && n.right <= h.left + .5;
+          top = top && n.top - b.top < 8; whole = whole && x.querySelector('.aname').scrollWidth <= x.querySelector('.aname').clientWidth + 1; face = face && pic.height >= b.height - 5; big = big && q('.htile').width >= 40; } }
+      t('name sits at the top of the box', top); t('portrait is as tall as the box', face); t('no name is split mid-word or cut off', whole); t('playable cards are bigger (40 pixels)', big);
+      t('a 7-digit score is never covered, for every character', ok);
+      arenaI = 3; players[1].name = RIVALS[3].name; players.forEach((q, i) => q.score = old[i]); renderPlayers(); }
     t('panels are compact (under 80 pixels tall each)', P.every(x => x.getBoundingClientRect().height < 80));
     t('panels fit the screen width', P.every(x => x.getBoundingClientRect().right <= innerWidth + .5 && x.getBoundingClientRect().left >= -.5));
     const said = [], rs = AM.say; AM.say = (k, kind) => { said.push(k + ':' + kind); return true; };
